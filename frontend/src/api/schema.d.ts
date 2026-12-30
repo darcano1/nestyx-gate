@@ -813,6 +813,26 @@ export interface paths {
         patch: operations["update_vpn_api_vpns__vpn_id__patch"];
         trace?: never;
     };
+    "/api/vpns/{vpn_id}/configuration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace Vpn Configuration
+         * @description New keys or a new file. Interrupts the connection; settings and servers stay.
+         */
+        put: operations["replace_vpn_configuration_api_vpns__vpn_id__configuration_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/vpns/{vpn_id}/connect": {
         parameters: {
             query?: never;
@@ -1297,6 +1317,16 @@ export interface components {
              */
             reason: string;
         };
+        /** KillSwitchOut */
+        KillSwitchOut: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /** Worker Reached */
+            worker_reached: boolean;
+        };
         /** LoginIn */
         LoginIn: {
             /** Password */
@@ -1774,6 +1804,26 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** VpnConfiguration */
+        VpnConfiguration: {
+            /** Attachments */
+            attachments?: {
+                [key: string]: string;
+            };
+            /** Key Passphrase */
+            key_passphrase?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "wireguard" | "openvpn";
+            /** Password */
+            password?: string | null;
+            /** Text */
+            text: string;
+            /** Username */
+            username?: string | null;
         };
         /** VpnDiagnostics */
         VpnDiagnostics: {
@@ -3080,7 +3130,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Ok"];
+                    "application/json": components["schemas"]["KillSwitchOut"];
                 };
             };
             /** @description Validation Error */
@@ -3832,6 +3882,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["VpnPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VpnOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    replace_vpn_configuration_api_vpns__vpn_id__configuration_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vpn_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VpnConfiguration"];
             };
         };
         responses: {

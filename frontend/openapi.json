@@ -1227,6 +1227,24 @@
     "title": "KillSwitchIn",
     "type": "object"
    },
+   "KillSwitchOut": {
+    "properties": {
+     "ok": {
+      "default": true,
+      "title": "Ok",
+      "type": "boolean"
+     },
+     "worker_reached": {
+      "title": "Worker Reached",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "worker_reached"
+    ],
+    "title": "KillSwitchOut",
+    "type": "object"
+   },
    "LoginIn": {
     "additionalProperties": false,
     "properties": {
@@ -2567,6 +2585,75 @@
      "type"
     ],
     "title": "ValidationError",
+    "type": "object"
+   },
+   "VpnConfiguration": {
+    "additionalProperties": false,
+    "properties": {
+     "attachments": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "maxProperties": 10,
+      "title": "Attachments",
+      "type": "object"
+     },
+     "key_passphrase": {
+      "anyOf": [
+       {
+        "maxLength": 1024,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Key Passphrase"
+     },
+     "kind": {
+      "enum": [
+       "wireguard",
+       "openvpn"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "password": {
+      "anyOf": [
+       {
+        "maxLength": 1024,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Password"
+     },
+     "text": {
+      "maxLength": 524288,
+      "minLength": 1,
+      "title": "Text",
+      "type": "string"
+     },
+     "username": {
+      "anyOf": [
+       {
+        "maxLength": 1024,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Username"
+     }
+    },
+    "required": [
+     "kind",
+     "text"
+    ],
+    "title": "VpnConfiguration",
     "type": "object"
    },
    "VpnDiagnostics": {
@@ -4791,7 +4878,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "$ref": "#/components/schemas/Ok"
+         "$ref": "#/components/schemas/KillSwitchOut"
         }
        }
       },
@@ -5778,6 +5865,59 @@
      }
     },
     "summary": "Update Vpn",
+    "tags": [
+     "inventory"
+    ]
+   }
+  },
+  "/api/vpns/{vpn_id}/configuration": {
+   "put": {
+    "description": "New keys or a new file. Interrupts the connection; settings and servers stay.",
+    "operationId": "replace_vpn_configuration_api_vpns__vpn_id__configuration_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "vpn_id",
+      "required": true,
+      "schema": {
+       "title": "Vpn Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/VpnConfiguration"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/VpnOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Replace Vpn Configuration",
     "tags": [
      "inventory"
     ]
