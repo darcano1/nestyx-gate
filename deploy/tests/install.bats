@@ -191,6 +191,22 @@ db() { cat "$R/var/lib/nestyx-gate/control/control.db"; }
     [ "$(db)" = "schema 0.1.0" ]
 }
 
+@test "a refused snapshot leaves the running release running" {
+    inst 0.1.0 install
+    db="$R/var/lib/nestyx-gate/control/control.db"
+    mv "$db" "$T/elsewhere"
+    ln -s "$T/elsewhere" "$db"
+    : >"$CALLS"
+    inst 0.2.0 upgrade
+    echo "$output"
+    [ "$status" -ne 0 ]
+    [ "$(active)" = 0.1.0 ]
+    grep -q '^systemctl stop .*nestyx-gate-control' "$CALLS"
+    # Started again after the stop, and the data was left alone.
+    [ "$(grep -E '^systemctl (stop|restart) .*nestyx-gate-control' "$CALLS" | tail -n1)" = "systemctl restart nestyx-gate-control.service" ]
+    [ "$(cat "$T/elsewhere")" = "schema 0.1.0" ]
+}
+
 @test "manual rollback returns to the previous release and data" {
     inst 0.1.0 install
     inst 0.2.0 upgrade

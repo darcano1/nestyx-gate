@@ -31,6 +31,7 @@ DB_FILES=(control/control.db control/control.db-wal control/control.db-shm
 UNDO=()           # first install: "kind|argument", replayed in reverse on failure
 RECOVER_VERSION="" # upgrade and rollback: release to restore on failure
 RECOVER_SNAPSHOT=""
+RESTART_ON_FAILURE=0 # services are stopped, but nothing has changed yet
 NEW_RELEASE=""    # release directory to discard if it never becomes current
 
 log() { printf '==> %s\n' "$*"; }
@@ -448,7 +449,13 @@ on_exit() {
     trap - EXIT INT TERM
     ((status != 0)) || return 0
     set +e
-    if [[ -n "$RECOVER_VERSION" ]]; then recover_previous; fi
+    if [[ -n "$RECOVER_VERSION" ]]; then
+        recover_previous
+    elif ((RESTART_ON_FAILURE)); then
+        # Stopped, but nothing was changed yet, for example because the snapshot failed.
+        warn "Starting release $(current_version) again; nothing was changed."
+        start_all || warn "The services did not start. See: journalctl -u 'nestyx-gate-*' -n 100"
+    fi
     if ((${#UNDO[@]} > 0)); then undo_first_install; fi
     if [[ -n "$NEW_RELEASE" && "$(current_version)" != "${NEW_RELEASE##*/}" ]]; then
         rm -rf "${NEW_RELEASE:?}"
@@ -564,10 +571,12 @@ cmd_upgrade() {
     UNDO=() # accounts created for a new release are harmless if the upgrade fails
 
     log "Stopping services (netd stays up until the switch)"
+    RESTART_ON_FAILURE=1
     stop_units "${DATA_UNITS[@]}"
     snapshot "$current" "$version"
     RECOVER_VERSION="$current"
     RECOVER_SNAPSHOT="$SNAPSHOT"
+    RESTART_ON_FAILURE=0
     log "Migrating databases (snapshot: $SNAPSHOT)"
     gate "$version" migrate
     fix_permissions
@@ -619,10 +628,12 @@ cmd_rollback() {
         "Restore a backup with: nestyx-gate restore FILE"
     confirm "$yes" "Return to $from? Changes made since the upgrade to $current will be lost."
 
+    RESTART_ON_FAILURE=1
     stop_units "${UNITS[@]}"
     snapshot rollback-from "$current"
     RECOVER_VERSION="$current"
     RECOVER_SNAPSHOT="$SNAPSHOT"
+    RESTART_ON_FAILURE=0
     restore_snapshot "$source"
     activate "$from"
     install_units "$from"
