@@ -55,7 +55,7 @@ echo "gate $version $*" >>"$CALLS"
 case "$1" in
     init)
         mkdir -p "$NESTYX_ROOT/etc/nestyx-gate/tls"
-        [[ -e "$NESTYX_ROOT/etc/nestyx-gate/master.key" ]] || echo synthetic >"$NESTYX_ROOT/etc/nestyx-gate/master.key"
+        [[ -e "$NESTYX_ROOT/etc/nestyx-gate/master.key" ]] || echo "aaaaaaaa synthetic" >"$NESTYX_ROOT/etc/nestyx-gate/master.key"
         ;;
     migrate)
         echo "schema $version" >>"$NESTYX_ROOT/var/lib/nestyx-gate/control/control.db"
@@ -215,6 +215,26 @@ db() { cat "$R/var/lib/nestyx-gate/control/control.db"; }
     [ "$status" -eq 0 ]
     [ "$(active)" = 0.1.0 ]
     [ "$(db)" = "schema 0.1.0" ]
+}
+
+@test "rollback is refused when the master key was replaced since" {
+    inst 0.1.0 install
+    inst 0.2.0 upgrade
+    printf 'bbbbbbbb synthetic\naaaaaaaa synthetic\n' >"$R/etc/nestyx-gate/master.key"
+    cp "$R/etc/nestyx-gate/master.key" "$T/both"
+    echo "bbbbbbbb synthetic" >"$R/etc/nestyx-gate/master.key"
+    : >"$CALLS"
+    inst 0.2.0 rollback --yes
+    echo "$output"
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"master key was replaced"* ]]
+    [ "$(active)" = 0.2.0 ]
+    [ "$(grep -c '^systemctl' "$CALLS")" -eq 0 ] # nothing was stopped
+    # While both keys are present the copy is still readable.
+    cp "$T/both" "$R/etc/nestyx-gate/master.key"
+    inst 0.2.0 rollback --yes
+    [ "$status" -eq 0 ]
+    [ "$(active)" = 0.1.0 ]
 }
 
 @test "rollback without an upgrade, and downgrade through upgrade, are refused" {

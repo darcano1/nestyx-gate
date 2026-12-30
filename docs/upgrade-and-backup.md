@@ -30,7 +30,8 @@ This returns to the release you upgraded from **and to its databases**:
 everything recorded after the upgrade is lost from the live system, including
 audit records and new or changed servers, secrets, agents and revocations.
 Review revoked tokens afterwards. The state before the rollback is kept in
-`upgrade-backups/`. Rollback is refused if there is no matching copy.
+`upgrade-backups/`. Rollback is refused if there is no matching copy, or if the
+master key was rotated after the upgrade.
 
 Do not roll back by moving the `current` link yourself: an older program may not
 read a newer database.
@@ -69,4 +70,7 @@ sudo nestyx-gate tls renew --host gate.example.com
 sudo systemctl restart nestyx-gate-control nestyx-gate-mcp
 ```
 
-Take a new backup after rotating the master key.
+Take a new backup after rotating the master key. Rotation protects the live vault
+only: whoever has the old key can still read old backups and the copies in
+`upgrade-backups/`. If the old key may have leaked, delete those and replace the
+credentials on the servers too.

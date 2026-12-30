@@ -42,6 +42,11 @@ services:
         chown -R 0:10010 /etc/nestyx-gate/tls
         chmod 0750 /etc/nestyx-gate/tls
         find /etc/nestyx-gate/tls -type f -exec chmod 0640 {} +
+        # Who has this key can impersonate the gateway: the web services must not.
+        if [ -f /etc/nestyx-gate/tls/ca.key ]; then
+          chown 0:0 /etc/nestyx-gate/tls/ca.key
+          chmod 0400 /etc/nestyx-gate/tls/ca.key
+        fi
     environment:
       NESTYX_HOST: ${NESTYX_HOST:?set NESTYX_HOST to the name or address clients use}
     volumes:

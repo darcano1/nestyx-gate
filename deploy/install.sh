@@ -337,6 +337,9 @@ prune() {
 
 # --- database snapshots ------------------------------------------------------
 
+# Ids of the master keys in use, newest first. An id is not secret.
+key_ids() { [[ ! -f "$ETC/master.key" ]] || cut -d ' ' -f 1 "$ETC/master.key"; }
+
 # Callers stop every writer first, so plain copies of db, wal and shm are consistent.
 snapshot() { # from to  -> sets SNAPSHOT
     local rel
@@ -351,7 +354,7 @@ snapshot() { # from to  -> sets SNAPSHOT
             cp -p "$VAR/$rel" "$SNAPSHOT/$rel"
         fi
     done
-    printf 'from=%s\nto=%s\n' "$1" "$2" >"$SNAPSHOT/meta"
+    printf 'from=%s\nto=%s\nkey=%s\n' "$1" "$2" "$(key_ids | sed -n 1p)" >"$SNAPSHOT/meta"
 }
 
 restore_snapshot() { # dir
@@ -600,7 +603,7 @@ confirm() { # assume_yes question
 }
 
 cmd_rollback() {
-    local yes=0 current meta dir from="" source=""
+    local yes=0 current meta dir from="" source="" key
     while (($#)); do
         case "$1" in
             --yes) yes=1 ;;
@@ -626,6 +629,11 @@ cmd_rollback() {
     done < <(ls -1 "$VAR/upgrade-backups" 2>/dev/null | sort -r)
     [[ -n "$source" ]] || die "No upgrade snapshot leads back from release $current." \
         "Restore a backup with: nestyx-gate restore FILE"
+    # The copy of the vault can only be read with the key of its time.
+    key="$(sed -n 's/^key=//p' "$source/meta")"
+    [[ -z "$key" ]] || key_ids | grep -Fxq -- "$key" ||
+        die "The master key was replaced after the upgrade; the old vault cannot be read any more." \
+            "Restore a backup made before the key was replaced: nestyx-gate restore FILE"
     confirm "$yes" "Return to $from? Changes made since the upgrade to $current will be lost."
 
     RESTART_ON_FAILURE=1
