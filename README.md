@@ -13,7 +13,10 @@ follow a deployment or read a file. The gateway checks your policy, opens the
 right VPN, connects over SSH and returns the result. The agent never receives an
 SSH key, a password or a VPN file.
 
-![Overview of the dashboard](docs/assets/screenshots/overview.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/overview-dark.png">
+  <img src="docs/assets/screenshots/overview.png" alt="Overview: a waiting request, a denied one, a running job with its stop button, and recent activity of two agents">
+</picture>
 
 > **Status: first release, 0.1.** The security design is documented and tested in
 > an isolated lab, but it has not had an external audit. Read
@@ -40,6 +43,10 @@ With Nestyx Gate:
   drops.
 * **You can see and stop everything.** Live output, an audit log with integrity
   check, instant revocation, one switch for all.
+
+| A person decides on the exact request | The output of a job while it runs |
+| --- | --- |
+| ![A workflow of an agent waits for approval, with its complete text](docs/assets/screenshots/approval.png) | ![Details and live output of a running job](docs/assets/screenshots/job-dark.png) |
 
 ## How it works
 
