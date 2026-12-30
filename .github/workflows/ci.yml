@@ -155,4 +155,14 @@ jobs:
           sudo nestyx-gate doctor
           curl --fail --insecure https://127.0.0.1:8443/healthz
           curl --fail --insecure https://127.0.0.1:8444/healthz
-          sudo /opt/nestyx-gate/current/install.sh uninstall --purge
+          sudo /opt/nestyx-gate/current/install.sh uninstall --purge --yes
+      - name: Start the same release with Docker Compose
+        run: |
+          cd dist/nestyx-gate-*-linux-${{ matrix.arch }}
+          docker compose -f docker/compose.yaml up -d --build
+          curl --fail --insecure --retry 30 --retry-delay 2 --retry-all-errors https://127.0.0.1:8443/healthz
+          curl --fail --insecure --retry 30 --retry-delay 2 --retry-all-errors https://127.0.0.1:8444/healthz
+          docker compose -f docker/compose.yaml exec -T control nestyx-gate setup-token
+          docker compose -f docker/compose.yaml down -v
+        env:
+          NESTYX_HOST: gate.example.com

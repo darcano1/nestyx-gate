@@ -260,12 +260,10 @@ fix_permissions() {
     if [[ -d "$ETC/tls" ]]; then
         chown -R root:nestyx-tls "$ETC/tls"
         chmod 0750 "$ETC/tls"
-        find "$ETC/tls" -type f -exec chmod 0640 {} +
-        # Who has this key can impersonate the gateway: the web services must not.
-        if [[ -f "$ETC/tls/ca.key" && ! -L "$ETC/tls/ca.key" ]]; then
-            chown root:root "$ETC/tls/ca.key"
-            chmod 0400 "$ETC/tls/ca.key"
-        fi
+        find "$ETC/tls" -type f ! -name 'ca.key*' -exec chmod 0640 {} +
+        # Who has this key, or a copy that a restore kept, can impersonate the
+        # gateway: the web services must not.
+        find "$ETC/tls" -type f -name 'ca.key*' -exec chown root:root {} + -exec chmod 0400 {} +
     fi
 }
 

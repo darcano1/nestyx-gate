@@ -4,7 +4,7 @@ Nestyx Gate runs on one Linux host. In order of preference:
 
 1. a dedicated VM ([Proxmox](proxmox.md), or any hypervisor with the native installer);
 2. an unprivileged LXC container ([Proxmox](proxmox.md));
-3. Docker Compose (optional, weaker, untested).
+3. Docker Compose (optional, weaker isolation).
 
 Supported: Debian 13, Ubuntu 24.04 and 26.04; amd64 and arm64; Python 3.12 to
 3.14 from the distribution. Recommended: 2 vCPU, 2 GiB RAM, 12 GiB disk.
@@ -90,14 +90,29 @@ sudo /opt/nestyx-gate/current/install.sh uninstall --purge   # deletes them
 
 ## Docker Compose (optional)
 
-> Untested: no Docker engine was available when this was written. Treat it as a
-> starting point, not a supported path.
-
-From the extracted release directory:
+Tested with Docker 26.1 and Compose 2.26 on Debian 13. From the extracted release
+directory:
 
 ```bash
 NESTYX_HOST=gate.example.com docker compose -f docker/compose.yaml up -d --build
 docker compose -f docker/compose.yaml exec control nestyx-gate setup-token
+```
+
+To upgrade, make a backup, extract the new release and run the same `up` command
+there. The databases are migrated at the start. There is no automatic rollback:
+going back means restoring the backup with the old release.
+
+```bash
+export NESTYX_HOST=gate.example.com
+gate="docker compose -f docker/compose.yaml"
+
+# Backup into the current directory
+$gate run --rm -v "$PWD:/backup" init 'nestyx-gate backup create /backup/gate.ngbak'
+
+# Restore
+$gate stop mcp control executor
+$gate run --rm -v "$PWD:/backup" init 'nestyx-gate restore /backup/gate.ngbak'
+$gate up -d
 ```
 
 One container runs each process. They share volumes for the Unix sockets, and
@@ -114,8 +129,8 @@ Only `netd` receives capabilities:
 | `SETUID`, `SETGID` | start `openvpn` as an unprivileged user |
 | `KILL` | stop that process, which runs under another uid |
 
-The one-shot `init` service also gets `CHOWN`, `FOWNER` and `DAC_OVERRIDE` to
-hand files to their owners, without network access. Nothing is `privileged`.
+The one-shot `init` service also gets `CHOWN`, `FOWNER`, `DAC_OVERRIDE`, `SETUID`
+and `SETGID` to hand files to their owners, without network access. Nothing is `privileged`.
 
 This is weaker than the VM install: the host kernel is shared, `SYS_ADMIN` is
 broad, anyone who controls the Docker daemon reads the master key, and the

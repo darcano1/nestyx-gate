@@ -1,6 +1,6 @@
 # Built from an extracted, checksum-verified release directory (the build
 # context), so the image contains exactly the wheels pinned in requirements.lock.
-# UNTESTED: see docs/installation.md.
+# See docs/installation.md.
 
 FROM debian:trixie-slim AS build
 RUN apt-get update \

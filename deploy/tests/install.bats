@@ -173,6 +173,19 @@ db() { cat "$R/var/lib/nestyx-gate/control/control.db"; }
     grep -q '^from=0.1.0$' "$R"/var/lib/nestyx-gate/upgrade-backups/*/meta
 }
 
+@test "the web services never get the CA key, not even an old copy" {
+    inst 0.1.0 install
+    tls="$R/etc/nestyx-gate/tls"
+    touch "$tls/server.key" "$tls/ca.key" "$tls/ca.key.before-restore-1"
+    chmod 0600 "$tls"/*
+    inst 0.2.0 upgrade
+    [ "$status" -eq 0 ]
+    [ "$(stat -c %a "$tls/server.key")" = 640 ]
+    [ "$(stat -c %a "$tls/ca.key")" = 400 ]
+    [ "$(stat -c %a "$tls/ca.key.before-restore-1")" = 400 ]
+    grep -Eq '^chown root:root .*ca.key.before-restore-1' "$CALLS"
+}
+
 @test "upgrade restores release and databases when the health check fails" {
     inst 0.1.0 install
     FAKE_UNHEALTHY=0.2.0 inst 0.2.0 upgrade
