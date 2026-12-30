@@ -111,7 +111,8 @@ for arch in "${ARCHES[@]}"; do
         echo '<!doctype html><title>Nestyx Gate</title><p>Built without the dashboard.</p>' \
             >"$stage/web/index.html"
     fi
-    mkdir "$stage/systemd" "$stage/proxmox" "$stage/docker"
+    mkdir "$stage/systemd" "$stage/proxmox" "$stage/docker" "$stage/connector"
+    cp "$REPO/connector/src/nestyx_gate_connect.py" "$REPO/connector/README.md" "$stage/connector/"
     cp "$REPO/deploy/docker/Dockerfile" "$REPO/deploy/docker/compose.yaml" "$stage/docker/"
     cp "$REPO"/deploy/systemd/nestyx-gate* "$stage/systemd/"
     cp "$REPO"/deploy/proxmox/*.sh "$stage/proxmox/"
@@ -122,7 +123,7 @@ for arch in "${ARCHES[@]}"; do
     cp "$DIST/$name.cdx.json" "$stage/sbom.cdx.json"
 
     # Shell scripts and units must be LF even when built from a Windows checkout.
-    find "$stage/systemd" "$stage/proxmox" "$stage/docker" "$stage/install.sh" -type f -exec sed -i 's/\r$//' {} +
+    find "$stage/systemd" "$stage/proxmox" "$stage/docker" "$stage/connector" "$stage/install.sh" -type f -exec sed -i 's/\r$//' {} +
     find "$stage" -type d -exec chmod 0755 {} +
     find "$stage" -type f -exec chmod 0644 {} +
     chmod 0755 "$stage/install.sh" "$stage"/proxmox/create-*.sh
@@ -137,6 +138,10 @@ for arch in "${ARCHES[@]}"; do
     echo "built $DIST/$name.tar.gz"
 done
 
-(cd "$DIST" && find . -maxdepth 1 -type f \( -name 'nestyx-gate-*.tar.gz' -o -name 'nestyx-gate-*.cdx.json' \) \
+# The connector is also offered on its own: client machines do not need the rest.
+sed 's/\r$//' "$REPO/connector/src/nestyx_gate_connect.py" >"$DIST/nestyx_gate_connect.py"
+
+(cd "$DIST" && find . -maxdepth 1 -type f \
+    \( -name 'nestyx-gate-*.tar.gz' -o -name 'nestyx-gate-*.cdx.json' -o -name 'nestyx_gate_connect.py' \) \
     -printf '%f\n' | sort | xargs sha256sum >SHA256SUMS)
 echo "wrote $DIST/SHA256SUMS"

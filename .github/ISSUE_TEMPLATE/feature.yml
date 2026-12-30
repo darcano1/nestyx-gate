@@ -1,0 +1,19 @@
+name: Feature request
+description: Describe a problem Nestyx Gate should solve
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The task and what stops you today, rather than a solution.
+    validations: { required: true }
+  - type: textarea
+    id: idea
+    attributes:
+      label: Do you have a solution in mind?
+  - type: textarea
+    id: security
+    attributes:
+      label: Does it change what an agent can do or see?
+      description: Features that weaken a boundary in THREAT_MODEL.md need a strong reason.

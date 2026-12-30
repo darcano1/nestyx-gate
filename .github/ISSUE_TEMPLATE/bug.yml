@@ -1,0 +1,42 @@
+name: Bug report
+description: Something does not work as documented
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Remove host names, addresses, tokens and keys before you post.**
+        Security problems do not belong here: use *Security → Report a vulnerability*.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Output of `nestyx-gate --version`
+    validations: { required: true }
+  - type: dropdown
+    id: install
+    attributes:
+      label: Installation
+      options: [Proxmox VM, Proxmox LXC, Debian or Ubuntu, Docker Compose, From source]
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+    validations: { required: true }
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `sudo nestyx-gate doctor`
+      render: text
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant log lines
+      description: "`journalctl -u 'nestyx-gate-*' -n 100`"
+      render: text

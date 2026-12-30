@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import dataclasses
 import os
 import pwd
 import sqlite3
@@ -11,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from nestyx_gate import admin
-from nestyx_gate.common.config import Config, Users
+from nestyx_gate.common.config import Config, Users, load
 from nestyx_gate.common.errors import GateError
 from nestyx_gate.control import db as control_db
 from nestyx_gate.control.audit import SYSTEM, Audit
@@ -163,7 +162,14 @@ def test_certificate_covers_all_hosts(ready: Config) -> None:
     assert names.get_values_for_type(x509.DNSName) == ["gate.example.com", "localhost"]
     chain[0].verify_directly_issued_by(chain[1])
     before = ready.ca_cert.read_bytes()
-    admin.renew_tls(dataclasses.replace(ready, public_hosts=("new.example.com",)))
+    settings = ready.config_dir / "gate.toml"
+    settings.write_text(settings.read_text() + "\n# my note\n")
+    admin.renew_tls(ready, ["new.example.com"])
+    assert load(settings).public_hosts == ("new.example.com", "localhost", "127.0.0.1")
+    assert settings.read_text().endswith("# my note\n")
+    renewed = x509.load_pem_x509_certificate(ready.cert.read_bytes())
+    names = renewed.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
+    assert "new.example.com" in names.get_values_for_type(x509.DNSName)
     assert ready.ca_cert.read_bytes() == before
 
 

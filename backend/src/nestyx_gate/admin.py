@@ -11,6 +11,7 @@ import ipaddress
 import json
 import os
 import pwd
+import re
 import secrets
 import shutil
 import socket
@@ -222,9 +223,24 @@ def init(config: Config, hosts: list[str]) -> None:
         print(f"created {config.cert}")
 
 
-def renew_tls(config: Config) -> None:
+def _set_public_hosts(hosts: list[str]) -> tuple[str, ...]:
+    """Replace the names in gate.toml and keep the rest of the file as it is."""
+    settings = Path(os.environ.get("NESTYX_GATE_CONFIG", DEFAULT_CONFIG))
+    names = tuple(dict.fromkeys([*hosts, "localhost", "127.0.0.1"]))
+    line = f"public_hosts = [{', '.join(json.dumps(n) for n in names)}]"
+    text, count = re.subn(
+        r"^public_hosts\s*=\s*\[[^\]]*\]", lambda _: line, settings.read_text(), count=1, flags=re.MULTILINE
+    )
+    _write(settings, (text if count else f"{line}\n\n{text}").encode(), 0o644)
+    print(f"updated public_hosts in {settings}")
+    return names
+
+
+def renew_tls(config: Config, hosts: list[str] | None = None) -> None:
     if config.tls_cert:
         raise AdminError("gate.toml points to your own certificate; renew that one instead.")
+    if hosts:
+        config = dataclasses.replace(config, public_hosts=_set_public_hosts(hosts))
     issue_certificate(config)
     print("New certificate issued by the same CA. Restart nestyx-gate.target to use it.")
 

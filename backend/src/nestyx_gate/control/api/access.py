@@ -170,9 +170,12 @@ def client_configs(gate: Gate) -> list[s.ClientConfig]:
     stdio = {
         "mcpServers": {
             "nestyx-gate": {
-                "command": "nestyx-gate-connect",
-                "args": ["--url", url, "--ca-file", "/path/to/nestyx-gate-ca.crt"],
-                "env": {env: "${" + env + "}"},
+                "command": "python3",
+                "args": [
+                    "/path/to/nestyx_gate_connect.py",
+                    *("--url", url),
+                    *("--ca-file", "/path/to/nestyx-gate-ca.crt"),
+                ],
             }
         }
     }
@@ -210,7 +213,8 @@ def client_configs(gate: Gate) -> list[s.ClientConfig]:
             file="mcp.json",
             language="json",
             content=json.dumps(stdio, indent=2),
-            note="For clients without Streamable HTTP. The connector needs Python 3.9 or later.",
+            note="For clients that can only start a program. The connector is one file from the release page"
+            f" and reads {env} from the environment of the client. It needs Python 3.9 or later.",
         ),
     ]
 

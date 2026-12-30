@@ -44,7 +44,7 @@ def _parser() -> argparse.ArgumentParser:
     vault.add_argument("action", choices=("rotate-key",))
     tls = commands.add_parser("tls", help="certificate")
     tls.add_argument("action", choices=("renew",))
-    tls.add_argument("--host", action="append", default=[], help="replace the names in the certificate")
+    tls.add_argument("--host", action="append", default=[], help="replace all names, also in gate.toml")
     admin = commands.add_parser("admin", help="dashboard accounts")
     admin.add_argument("action", choices=("reset-password",))
     admin.add_argument("username")
@@ -84,8 +84,6 @@ def main() -> None:
             executor(config)
         return
 
-    import dataclasses
-
     from . import admin
 
     try:
@@ -105,10 +103,7 @@ def main() -> None:
             case "vault":
                 admin.rotate_key(config)
             case "tls":
-                if args.host:
-                    config = dataclasses.replace(config, public_hosts=tuple(args.host))
-                    print("Remember to list the same names in public_hosts in gate.toml.")
-                admin.renew_tls(config)
+                admin.renew_tls(config, args.host)
             case "admin":
                 admin.reset_password(config, args.username)
     except (admin.AdminError, FileNotFoundError, PermissionError, RuntimeError) as exc:
