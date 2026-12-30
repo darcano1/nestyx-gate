@@ -123,6 +123,7 @@ existing_untouched() {
     called "qm create 101 "
     called "qm set 101 --scsi0 local-lvm:0,import-from="
     called "qm resize 101 scsi0 12G"
+    grep -qx "qm set 101 --boot order=scsi0" "$CALLS"
     called "qm start 101"
     called "qm set 101 --scsi1 none,media=cdrom"
     called "qm set 101 --description Nestyx Gate (VM)."

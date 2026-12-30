@@ -303,5 +303,6 @@ wait_for() { # description command...
         if "$@" >/dev/null 2>&1; then return 0; fi
         sleep "$POLL_SECONDS"
     done
-    die "Timed out waiting for $what."
+    die "Timed out waiting for $what." \
+        "Retry with --keep-on-failure and look at the console of the guest."
 }

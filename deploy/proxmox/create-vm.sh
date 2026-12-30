@@ -142,7 +142,10 @@ main() {
         --scsihw virtio-scsi-single --serial0 socket --vga serial0 --agent enabled=1 --onboot 1
     run qm set "$CTID" --scsi0 "$STORAGE:0,import-from=$WORKDIR/$IMAGE_NAME,discard=on"
     run qm resize "$CTID" scsi0 "${DISK}G"
-    run qm set "$CTID" --scsi1 "$ISO_STORAGE:iso/$iso_name,media=cdrom" --boot order=scsi0
+    run qm set "$CTID" --scsi1 "$ISO_STORAGE:iso/$iso_name,media=cdrom"
+    # On its own: Proxmox handles the options of one call in random order, and
+    # adding a CD drive writes the boot order as well.
+    run qm set "$CTID" --boot order=scsi0
     run qm start "$CTID"
 
     wait_for "the installation inside the VM (several minutes)" bootstrap_finished
