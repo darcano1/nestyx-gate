@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import signal
 import sqlite3
 import tarfile
 import threading
@@ -94,6 +95,37 @@ def test_running_transfer_ends_with_the_token(world: World) -> None:
     assert not list(path.parent.glob(".slow-upload.*"))
 
 
+def test_parallel_transfers_are_limited(world: World) -> None:
+    agent = world.agent("full", "d")
+    settings = world.api.call("GET", "/settings")
+    release = threading.Event()
+    home, codes = world.home("d"), []
+
+    def body() -> Iterator[bytes]:
+        yield b"x"
+        release.wait(30)
+
+    def upload(number: int) -> None:
+        path = f"{home}/parallel-{number}"
+        url = agent.ok("create_transfer", server="direct", path=path, direction="upload")["url"]
+        codes.append(agent.http.put(url, content=body() if number < 2 else b"x").status_code)
+
+    world.api.call("PUT", "/settings", {**settings, "max_parallel_operations": 2})
+    try:
+        threads = [threading.Thread(target=upload, args=(n,)) for n in range(2)]
+        for thread in threads:
+            thread.start()
+        time.sleep(3)
+        upload(2)
+        assert codes == [429]
+    finally:
+        release.set()
+        world.api.call("PUT", "/settings", settings)
+    for thread in threads:
+        thread.join(30)
+    assert codes == [429, 200, 200]
+
+
 # -- approvals ----------------------------------------------------------------
 
 
@@ -154,6 +186,37 @@ def test_approver_sees_everything(world: World) -> None:
 
 
 # -- policies -----------------------------------------------------------------
+
+
+def test_policy_change_while_a_path_is_resolved(world: World) -> None:
+    """The decision must not outlive the policy it was based on."""
+    home = world.home("d")
+    rules = {"allowed_commands": ["cat {path}"], "allowed_paths": [home]}
+    agent = world.agent("restricted", "d", **rules)
+    request = {"server": "direct", "command": f"cat {home}/site"}
+    assert agent.ok("execute_command", **request)["stdout"] == "site-d\n"
+    executor = world.lab.processes["executor"].pid
+    result: dict[str, Any] = {}
+    thread = threading.Thread(target=lambda: result.update(agent.call("execute_command", **request)))
+    os.kill(executor, signal.SIGSTOP)
+    try:
+        thread.start()
+        time.sleep(1.5)
+        grant = {"agent_id": agent.id, "server_id": world.servers["d"]["id"]}
+        world.api.call("POST", "/grants", {**grant, "policy_id": world.policy("read_only")})
+    finally:
+        os.kill(executor, signal.SIGCONT)
+    thread.join(30)
+    assert result["error"]["code"] == "access_changed"
+
+
+def test_expired_grant_ends_running_work(world: World) -> None:
+    agent = world.agent("full", "d")
+    grant = {"agent_id": agent.id, "server_id": world.servers["d"]["id"], "policy_id": world.policy("full")}
+    world.api.call("POST", "/grants", {**grant, "expires_at": time.time() + 4})
+    job = agent.ok("start_job", server="direct", command="sleep 876")["job_id"]
+    world.wait(lambda: world.api.call("GET", f"/executions/{job}")["state"] == "cancelled", 45, "expiry")
+    assert not os.popen("pgrep -f '^sleep 876$'").read()
 
 
 def test_stricter_policy_ends_what_it_no_longer_allows(world: World) -> None:
@@ -301,6 +364,31 @@ def test_event_stream_ends_with_the_session(world: World) -> None:
         finally:
             stop.set()
             thread.join()
+
+
+def test_parallel_requests_keep_their_identity(world: World) -> None:
+    """Many requests of several people at once: nobody is signed out or mistaken for another."""
+    people = {"viewer": "parallel-viewer", "operator": "parallel-operator", "admin": "parallel-admin"}
+    sessions = {}
+    for role, name in people.items():
+        body = {"username": name, "password": "correct-horse-battery-43", "role": role}
+        world.api.call("POST", "/users", body)
+        sessions[name] = harness.Api()
+        sessions[name].login(name, body["password"])
+    wrong: list[Any] = []
+
+    def ask(name: str) -> None:
+        for _ in range(60):
+            response = sessions[name].http.get("/api/auth/me")
+            if response.status_code != 200 or response.json()["username"] != name:
+                wrong.append((name, response.status_code, response.text[:200]))
+
+    threads = [threading.Thread(target=ask, args=(name,)) for name in people.values() for _ in range(6)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert wrong == []
 
 
 def test_parallel_guesses_are_throttled(world: World) -> None:

@@ -197,3 +197,22 @@ def test_no_leftovers_after_disconnect(world: World, full: Agent) -> None:
     namespaces = {h.st_ino for h in handles if h.st_dev == os.stat("/proc/self/ns/net").st_dev} - {own}
     assert not namespaces
     assert full.ok("execute_command", server="site-a", command="cat site")["stdout"] == "site-a\n"
+
+
+def test_vpn_configuration_can_be_replaced(world: World) -> None:
+    """New keys from the provider: the servers stay assigned, the old secret is gone."""
+    vpn = world.api.call("POST", "/vpns", world.wireguard_body("replace-me"))
+    path = f"/vpns/{vpn['id']}"
+    body = {k: v for k, v in world.wireguard_body("x").items() if k != "name"}
+    broken = {**body, "text": body["text"].replace("Endpoint = ", "Endpoint = 192.0.2.1:9 #")}
+    world.api.call("PUT", f"{path}/configuration", broken)
+    assert world.api.call("GET", path)["public"]["endpoints"] == ["192.0.2.1:9"]
+    assert world.api.call("PUT", f"{path}/configuration", body)["public"] == vpn["public"]
+    assert world.api.call("POST", f"{path}/connect")["status"]["state"] == "up"
+    # Replacing interrupts the connection, so the old keys are not used any longer.
+    world.api.call("PUT", f"{path}/configuration", body)
+    assert world.vpn_state(vpn)["state"] == "down"
+    other = {k: v for k, v in world.openvpn_body("x").items() if k != "name"}
+    error = world.api.call("PUT", f"{path}/configuration", other, expect=422)["error"]
+    assert error["code"] == "vpn_kind_mismatch"
+    world.api.call("DELETE", path)

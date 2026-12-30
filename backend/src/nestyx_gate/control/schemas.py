@@ -114,12 +114,15 @@ class VpnValidation(BaseModel):
     public: dict[str, Any]
 
 
-class VpnIn(VpnFile):
-    name: Name
-    description: str = Field("", max_length=1000)
+class VpnConfiguration(VpnFile):
     username: str | None = Field(None, max_length=1024)
     password: str | None = Field(None, max_length=1024)
     key_passphrase: str | None = Field(None, max_length=1024)
+
+
+class VpnIn(VpnConfiguration):
+    name: Name
+    description: str = Field("", max_length=1000)
     dns: list[str] = Field(default_factory=list, max_length=4)
     idle_timeout: int = Field(300, ge=30, le=86400)
     always_on: bool = False

@@ -1,4 +1,8 @@
-"""Authentication and authorisation of dashboard requests."""
+"""Authentication and authorisation of dashboard requests.
+
+Dependencies are ``async`` on purpose: FastAPI runs plain functions in a thread
+pool, and the database belongs to the event loop thread.
+"""
 
 from __future__ import annotations
 
@@ -33,17 +37,17 @@ def client_ip(request: Request, trusted: tuple[str, ...]) -> str:
     return peer
 
 
-def get_gate(request: Request) -> Gate:
+async def get_gate(request: Request) -> Gate:
     gate: Gate = request.app.state.gate
     return gate
 
 
-def get_service(request: Request) -> AgentService:
+async def get_service(request: Request) -> AgentService:
     service: AgentService = request.app.state.service
     return service
 
 
-def get_throttle(request: Request) -> Throttle:
+async def get_throttle(request: Request) -> Throttle:
     throttle: Throttle = request.app.state.throttle
     return throttle
 
@@ -100,7 +104,7 @@ def active_session(gate: Gate, id_hash: str) -> tuple[Row, Row] | None:
     return (row, user) if user else None
 
 
-def current_session(request: Request, gate: GateDep) -> Session:
+async def current_session(request: Request, gate: GateDep) -> Session:
     unauthenticated = GateError("not_authenticated", "Sign in to continue.", 401)
     token = request.cookies.get(COOKIE)
     if not token:
@@ -129,7 +133,7 @@ SessionDep = Annotated[Session, Depends(current_session)]
 
 
 def _role(minimum: str) -> object:
-    def check(session: SessionDep) -> Session:
+    async def check(session: SessionDep) -> Session:
         if _RANK[session.user["role"]] < _RANK[minimum]:
             raise denied(f"This needs the role '{minimum}'.", "role_required")
         return session

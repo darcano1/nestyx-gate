@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import contextlib
+import functools
+import gzip
 import logging
+import mimetypes
 from collections.abc import AsyncIterator, Awaitable, Callable
 from pathlib import Path
 
@@ -140,24 +143,41 @@ def create_app(config: Config, *, with_ipc: bool = True) -> FastAPI:
     return app
 
 
+@functools.lru_cache(maxsize=256)
+def _compressed(path: Path, _modified: int) -> bytes:
+    return gzip.compress(path.read_bytes(), mtime=0)
+
+
+def _file(request: Request, path: Path, cache: str) -> Response:
+    """A dashboard file. API answers are never compressed: they contain secrets (BREACH)."""
+    headers = {"Cache-Control": cache}
+    if path.suffix not in (".js", ".css", ".html", ".svg"):
+        return FileResponse(path, headers=headers)
+    headers["Vary"] = "Accept-Encoding"
+    if "gzip" not in request.headers.get("accept-encoding", ""):
+        return FileResponse(path, headers=headers)
+    body = _compressed(path, path.stat().st_mtime_ns)
+    media_type = mimetypes.types_map.get(path.suffix, "application/octet-stream")
+    return Response(body, media_type=media_type, headers={**headers, "Content-Encoding": "gzip"})
+
+
 def _serve_dashboard(app: FastAPI, web_dir: Path) -> None:
     root = web_dir.resolve()
 
     @app.get("/{path:path}", include_in_schema=False)
-    async def dashboard(path: str) -> Response:
+    async def dashboard(path: str, request: Request) -> Response:
         if path.startswith("api/"):
             return _error(GateError("not_found", "No such endpoint.", 404))
         candidate = (root / path).resolve()
         if path and candidate.is_relative_to(root) and candidate.is_file():
             immutable = path.startswith("assets/")
-            return FileResponse(
-                candidate,
-                headers={"Cache-Control": "public, max-age=31536000, immutable" if immutable else "no-cache"},
+            return _file(
+                request, candidate, "public, max-age=31536000, immutable" if immutable else "no-cache"
             )
         index = root / "index.html"
         if not index.is_file():
             return _error(GateError("dashboard_missing", "The dashboard files are not installed.", 503))
-        return FileResponse(index, headers={"Cache-Control": "no-cache"})
+        return _file(request, index, "no-cache")
 
 
 def main(config: Config) -> None:

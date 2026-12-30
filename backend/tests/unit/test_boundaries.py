@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import inspect
 import re
 import subprocess
 import sys
@@ -49,6 +50,24 @@ def test_components_do_not_import_each_other(part: str, forbidden: str) -> None:
     for path in modules(part):
         crossing = {name for name in imports(path) if re.match(forbidden, name)}
         assert not crossing, f"{path.name} imports {crossing}"
+
+
+def test_requests_are_handled_on_the_database_thread() -> None:
+    """FastAPI moves plain functions to a thread pool, where the database must not be used."""
+    from fastapi.dependencies.models import Dependant
+    from fastapi.routing import APIRoute
+
+    from nestyx_gate.control.api import access, accounts, inventory, operations
+
+    def calls(dependant: Dependant) -> set[object]:
+        return {dependant.call} | {c for d in dependant.dependencies for c in calls(d)}
+
+    routes = [r for m in (access, accounts, inventory, operations) for r in m.router.routes]
+    assert len(routes) > 50
+    for route in routes:
+        assert isinstance(route, APIRoute)
+        for call in calls(route.dependant):
+            assert inspect.iscoroutinefunction(call), f"{route.path}: {call}"
 
 
 def test_privileged_helper_uses_the_standard_library_only() -> None:

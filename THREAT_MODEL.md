@@ -163,5 +163,8 @@ access, and vulnerabilities in the Linux kernel, OpenSSH, OpenVPN or WireGuard.
   reattached.
 * A stolen token is usable from allowed networks until revoked or expired.
   Restrict source networks per agent.
+* Requests, parallel work and transfers are limited per agent, sign-in attempts per
+  account and address. There is no protection against flooding by strangers: do not
+  expose the ports to the Internet; use a private network, a VPN or a firewall.
 * Data the agent reads leaves your infrastructure towards the AI provider the
   client uses.

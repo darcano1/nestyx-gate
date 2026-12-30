@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import itertools
 import logging
 import time
 from collections.abc import Iterator
@@ -301,8 +302,12 @@ class Gate:
 
     @contextlib.contextmanager
     def transfer(self, agent_id: str, server_id: str, operation: Operation | None = None) -> Iterator[None]:
-        task = asyncio.current_task()
+        task, limit = asyncio.current_task(), self.setting("max_parallel_operations")
         assert task
+        if sum(t.agent_id == agent_id for t in self.transfers) >= limit:
+            raise GateError(
+                "too_many_operations", f"You already have {limit} running transfers; that is the limit.", 429
+            )
         item = Transfer(agent_id, server_id, operation, task)
         self.transfers.add(item)
         try:
@@ -355,16 +360,17 @@ class Gate:
     # -- housekeeping --------------------------------------------------------
 
     async def _housekeeping(self) -> None:
-        while True:
+        for round_ in itertools.count():
             try:
-                await self._tidy()
+                await self.enforce_access()  # grants expire
+                if round_ % 10 == 0:
+                    await self._tidy()
             except Exception:
                 log.exception("housekeeping failed")
-            await asyncio.sleep(300)
+            await asyncio.sleep(30)
 
     async def _tidy(self) -> None:
         now = time.time()
-        await self.enforce_access()  # grants expire
         self.db.run(
             "DELETE FROM web_sessions WHERE last_seen_at < ? OR created_at < ?", now - 7200, now - 86400
         )

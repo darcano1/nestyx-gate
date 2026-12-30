@@ -1,7 +1,8 @@
 """SQLite access and migrations.
 
 One connection, used only from the event loop thread. Statements are short, so
-running them inline is simpler and safer than sharing a pool.
+running them inline is simpler and safer than sharing a pool. SQLite refuses calls
+from any other thread: two of them in one connection could mix up their results.
 """
 
 from __future__ import annotations
@@ -52,7 +53,7 @@ def _adapt(value: Any) -> Any:
 class Database:
     def __init__(self, path: Path) -> None:
         self.path = path
-        self._db = sqlite3.connect(path, isolation_level=None, check_same_thread=False)
+        self._db = sqlite3.connect(path, isolation_level=None, check_same_thread=True)
         self._db.row_factory = _factory
         for pragma in ("journal_mode=WAL", "synchronous=FULL", "foreign_keys=ON", "busy_timeout=5000"):
             self._db.execute(f"PRAGMA {pragma}")

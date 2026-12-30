@@ -200,6 +200,25 @@ async def update_vpn(vpn_id: str, body: s.VpnPatch, gate: GateDep, session: Admi
     return vpn_out(gate, _one(gate.db, "vpns", vpn_id, "VPN"))
 
 
+@router.put("/vpns/{vpn_id}/configuration")
+async def replace_vpn_configuration(
+    vpn_id: str, body: s.VpnConfiguration, gate: GateDep, session: Admin
+) -> s.VpnOut:
+    """New keys or a new file. Interrupts the connection; settings and servers stay."""
+    row = _one(gate.db, "vpns", vpn_id, "VPN")
+    if body.kind != row["kind"]:
+        raise GateError("vpn_kind_mismatch", "The new file must be of the same kind as the old one.", 422)
+    result = await gate.executor.call("vpn.import", body.model_dump())
+    changes = {k: result[k] for k in ("secret_id", "public", "findings")}
+    gate.db.update("vpns", vpn_id, {**changes, "updated_at": time.time()})
+    gate.audit.record(session.actor, "vpn.replace_configuration", target=("vpn", vpn_id, row["name"]))
+    # Only now: whatever connects from here on uses the new configuration.
+    await gate.executor.call("vpn.disconnect", {"vpn_id": vpn_id, "force": True})
+    await gate.executor.call("secret.delete", {"secret_id": row["secret_id"]})
+    await gate.sync_vpns()
+    return vpn_out(gate, _one(gate.db, "vpns", vpn_id, "VPN"))
+
+
 @router.delete("/vpns/{vpn_id}")
 async def delete_vpn(vpn_id: str, gate: GateDep, session: Admin) -> s.Ok:
     row = _one(gate.db, "vpns", vpn_id, "VPN")
