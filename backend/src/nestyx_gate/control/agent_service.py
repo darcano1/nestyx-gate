@@ -49,13 +49,16 @@ class Caller:
         return Actor("agent", self.agent["id"], self.agent["name"], self.ip)
 
 
-def _middle_out(text: str, limit: int) -> tuple[str, bool]:
-    """Keep the beginning and, more importantly, the end."""
-    if len(text) <= limit:
-        return text, False
+def _both_ends(start: Json, end: Json, limit: int) -> tuple[str, bool]:
+    """Keep the beginning and, more importantly, the end of a long output."""
+    if start["total"] <= limit:
+        return start["text"], False
     head = limit // 4
-    omitted = len(text) - limit
-    return f"{text[:head]}\n[... {omitted} characters omitted ...]\n{text[-(limit - head) :]}", True
+    omitted = start["total"] - limit
+    return (
+        f"{start['text'][:head]}\n[... {omitted} bytes omitted ...]\n{end['text'][-(limit - head) :]}",
+        True,
+    )
 
 
 class AgentService:
@@ -283,6 +286,10 @@ class AgentService:
             self.gate._finish(execution_id, "failed", exc.code, None, time.time())
             raise
         self.gate.bus.publish({"type": "execution", "id": execution_id, "state": "running"})
+        stop = self.db.value("SELECT stop_requested FROM executions WHERE id=?", execution_id)
+        if stop:
+            # Access was revoked while the operation was on its way to the executor.
+            await self.gate.terminate(stop, ids=[execution_id])
         return execution_id
 
     def _own(self, caller: Caller, execution_id: str, *kinds: str) -> Row:
@@ -387,11 +394,18 @@ class AgentService:
     # -- commands and jobs ---------------------------------------------------
 
     async def _run_and_wait(self, execution_id: str, wait: float) -> Json:
-        view = await self.gate.executor.call(
-            "exec.read", {"id": execution_id, "wait": wait, "until_done": True, "limit": 1024 * 1024}
-        )
-        stdout, cut_out = _middle_out(view["stdout"]["text"], OUTPUT_LIMIT)
-        stderr, cut_err = _middle_out(view["stderr"]["text"], OUTPUT_LIMIT // 3)
+        read = {"id": execution_id, "limit": OUTPUT_LIMIT}
+        view = await self.gate.executor.call("exec.read", {**read, "wait": wait, "until_done": True})
+        reason = view["reason"]
+        if view["state"] == "failed" and view["exit_code"] is None and reason and "signal" not in reason:
+            # The command never ran: that is an error of the call, not a result.
+            message = view["stderr"]["text"].strip().removeprefix("nestyx-gate: ")
+            raise GateError(reason, message or "The command could not be started.", 502)
+        end = view
+        if any(view[s]["next"] < view[s]["total"] for s in ("stdout", "stderr")):
+            end = await self.gate.executor.call("exec.read", {**read, "tail": OUTPUT_LIMIT})
+        stdout, cut_out = _both_ends(view["stdout"], end["stdout"], OUTPUT_LIMIT)
+        stderr, cut_err = _both_ends(view["stderr"], end["stderr"], OUTPUT_LIMIT // 3)
         reply: Json = {
             "status": view["state"],
             "exit_code": view["exit_code"],

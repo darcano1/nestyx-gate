@@ -4,8 +4,9 @@ Two independent steps:
 
 * :func:`sanitize` removes terminal escapes and invisible Unicode that could
   hide instructions from a human reviewer or drive a terminal.
-* :class:`Redactor` masks known secret values and common credential formats.
-  It is a safety net against accidents, not a barrier against exfiltration.
+* :class:`Redactor` sanitises a stream, then masks known secret values and common
+  credential formats. It is a safety net against accidents, not a barrier against
+  exfiltration.
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ _ESCAPES = re.compile(
     r"|\x1b[ -/]*[0-~]"  # two-character sequences
     r"|[\x80-\x9f]"  # C1 controls
 )
+_UNFINISHED = re.compile(r"\x1b(?:\[[0-?]*[ -/]*|\][^\x07\x1b]*|[PX^_][^\x1b]*|[ -/]*)?$")
 _CONTROLS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 _INVISIBLE = re.compile(
     "[\u00ad\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufe00-\ufe0f"
@@ -86,6 +88,8 @@ class Redactor:
         self._in_pem = False
 
     def _line(self, line: str) -> str:
+        # First, so that an escape sequence inside a secret cannot hide it.
+        line = sanitize(line)
         if self._in_pem:
             end = _PEM_END.search(line)
             if not end:
@@ -127,7 +131,7 @@ class Redactor:
         """Redacted view of the unfinished line, for interactive prompts."""
         if self._in_pem or not self._pending:
             return ""
-        line = self._pending
+        line = sanitize(_UNFINISHED.sub("", self._pending))
         for value in self._values:
             line = line.replace(value, MASK)
         return redact_patterns(line)

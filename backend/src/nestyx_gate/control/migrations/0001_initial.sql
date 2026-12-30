@@ -168,6 +168,8 @@ CREATE TABLE executions (
   state TEXT NOT NULL,
   reason TEXT,
   exit_code INTEGER,
+  -- Set before the executor is asked to stop the work, so the request is not lost.
+  stop_requested TEXT,
   timeout INTEGER NOT NULL,
   started_at REAL NOT NULL,
   finished_at REAL

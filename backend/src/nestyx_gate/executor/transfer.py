@@ -28,6 +28,14 @@ MAX_ENTRIES = 1000
 MAX_ARCHIVE_FILES = 20000
 
 
+def _not_allowed() -> GateError:
+    return GateError(
+        "path_not_allowed",
+        "The access policy does not allow this path. describe_server lists the allowed directories.",
+        403,
+    )
+
+
 def _sftp_error(exc: asyncssh.SFTPError) -> GateError:
     if isinstance(exc, asyncssh.SFTPNoSuchFile | asyncssh.SFTPNoSuchPath):
         return GateError("path_not_found", "The path does not exist on the server.", 404)
@@ -70,6 +78,18 @@ class Files:
     async def _real(self, path: str) -> str:
         return str(await self._sftp.realpath(path))
 
+    async def _resolve(self, path: str) -> str:
+        """Resolve a requested path without telling whether a forbidden one exists."""
+        try:
+            return await self._real(path)
+        except asyncssh.SFTPError:
+            plain = posixpath.normpath(path)
+            if self._roots is not None and not any(
+                _inside(plain, _normalise(root, self._windows), self._windows) for root in self._roots
+            ):
+                raise _not_allowed() from None
+            raise
+
     async def _authorise(self, real: str) -> str:
         """Compare fully resolved paths, so links cannot lead outside a root."""
         if self._roots is None:
@@ -78,16 +98,12 @@ class Files:
             with contextlib.suppress(asyncssh.SFTPError):
                 if _inside(real, await self._real(_normalise(root, self._windows)), self._windows):
                     return real
-        raise GateError(
-            "path_not_allowed",
-            "The access policy does not allow this path. describe_server lists the allowed directories.",
-            403,
-        )
+        raise _not_allowed()
 
     async def existing(self, path: str) -> str:
         path = _normalise(path, self._windows)
         # realpath may accept missing files, so check existence explicitly.
-        real = await self._real(path)
+        real = await self._resolve(path)
         await self._authorise(real)
         await self._sftp.lstat(real)
         return real
@@ -98,7 +114,7 @@ class Files:
         parent, name = posixpath.split(path.rstrip("/"))
         if name in ("", ".", ".."):
             raise GateError("invalid_path", "The path must name a file or directory.")
-        real_parent = await self._real(parent or ".")
+        real_parent = await self._resolve(parent or ".")
         await self._authorise(posixpath.join(real_parent, name))
         await self._sftp.lstat(real_parent)
         return posixpath.join(real_parent, name)

@@ -18,6 +18,7 @@ import asyncssh
 from ..common.errors import GateError, not_found
 from ..common.text import Redactor
 from .ssh import SshPool, Target
+from .tunnels import kill_switch
 
 log = logging.getLogger("nestyx_gate.execution")
 Json = dict[str, Any]
@@ -199,23 +200,35 @@ i=0
 while [ ! -s "$d/pid" ] && [ "$i" -lt 50 ]; do sleep 0.1; i=$((i+1)); done
 [ -s "$d/pid" ] && echo started
 """
-_POLL = """\
+# After a reboot the recorded process id may belong to something else.
+_OWN = '{{ cat "/proc/$p/cmdline" 2> /dev/null || ps -o args= -p "$p"; }} 2> /dev/null | grep -q "{id}"'
+_POLL = (
+    """\
 cd "$HOME/.nestyx-gate/jobs/{id}" 2> /dev/null || {{ echo "gone -"; exit 0; }}
 e=-; [ -f exit ] && e=$(cat exit)
-a=dead; kill -0 "$(cat pid 2> /dev/null)" 2> /dev/null && a=alive
+p=$(cat pid 2> /dev/null)
+a=dead; kill -0 "$p" 2> /dev/null && """
+    + _OWN
+    + """ && a=alive
 echo "$e $a"
 tail -c +{out} out | head -c {chunk}
 tail -c +{err} err | head -c {chunk} >&2
 """
-_KILL = """\
+)
+_KILL = (
+    """\
 cd "$HOME/.nestyx-gate/jobs/{id}" 2> /dev/null || exit 0
 p=$(cat pid) || exit 0
+if kill -0 "$p" 2> /dev/null; then """
+    + _OWN
+    + """ || exit 0; fi
 kill -s TERM -- "-$p" 2> /dev/null
 i=0
 while kill -0 -- "-$p" 2> /dev/null && [ "$i" -lt 30 ]; do sleep 0.1; i=$((i+1)); done
 kill -s KILL -- "-$p" 2> /dev/null
 exit 0
 """
+)
 _CLEAN = 'rm -rf -- "$HOME/.nestyx-gate/jobs/{id}"'
 
 
@@ -255,7 +268,7 @@ class Engine:
 
     def launch(self, params: Json, *, resume: bool = False) -> Execution:
         if self.frozen:
-            raise GateError("kill_switch_active", "The kill switch is active. All access is blocked.", 423)
+            raise kill_switch()
         active = sum(1 for i in self._items.values() if i.state == "running")
         if active >= MAX_ACTIVE:
             raise GateError("gateway_busy", "Too many operations are running on the gateway.", 429)

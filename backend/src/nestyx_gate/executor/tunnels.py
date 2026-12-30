@@ -146,6 +146,10 @@ REASONS = {
 }
 
 
+def kill_switch() -> GateError:
+    return GateError("kill_switch_active", "The kill switch is active. All access is blocked.", 423)
+
+
 def forbidden_target(address: IPAddress) -> bool:
     """Addresses that never denote a managed server."""
     mapped = getattr(address, "ipv4_mapped", None)
@@ -247,9 +251,7 @@ class TunnelManager:
     async def _ensure_up(self, tunnel: _Tunnel) -> None:
         async with tunnel.lock:
             if self.frozen:
-                raise GateError(
-                    "kill_switch_active", "The kill switch is active. All access is blocked.", 423
-                )
+                raise kill_switch()
             if tunnel.state == "up":
                 return
             if tunnel.state != "degraded":
@@ -456,6 +458,8 @@ class TunnelManager:
 
     async def open_tcp(self, ref: VpnRef | None, host: str, port: int, wait: float = 15) -> socket.socket:
         """Connect to a managed server, inside its tunnel or directly. Never both."""
+        if self.frozen:
+            raise kill_switch()
         loop = asyncio.get_running_loop()
         if ref is None:
             try:

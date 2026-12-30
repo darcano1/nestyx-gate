@@ -199,10 +199,6 @@ class SshPool:
             async with contextlib.AsyncExitStack() as stack:
                 if target.vpn:
                     await stack.enter_async_context(self._tunnels.lease(target.vpn))
-                elif self._tunnels.frozen:
-                    raise GateError(
-                        "kill_switch_active", "The kill switch is active. All access is blocked.", 423
-                    )
                 connection = await self._connect(target)
                 if not entry.ready.done():
                     entry.ready.set_result(connection)

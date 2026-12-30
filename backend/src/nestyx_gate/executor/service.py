@@ -24,7 +24,7 @@ from . import vpnconf
 from .execution import Engine
 from .ssh import SshPool, Target, fingerprint, load_private_key
 from .transfer import open_files
-from .tunnels import NetdClient, TunnelManager, VpnRef
+from .tunnels import NetdClient, TunnelManager, VpnRef, kill_switch
 from .vault import Keyring, LocalVault
 
 log = logging.getLogger("nestyx_gate.executor")
@@ -279,9 +279,7 @@ class Executor:
 
         def files(p: Json) -> Any:
             if engine.frozen:
-                raise GateError(
-                    "kill_switch_active", "The kill switch is active. All access is blocked.", 423
-                )
+                raise kill_switch()
             return open_files(pool, Target.from_json(p["target"]), p.get("roots"))
 
         @method("files.list")

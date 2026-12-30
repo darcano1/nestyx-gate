@@ -184,6 +184,12 @@ class Gate:
                 "jobs": jobs,
             },
         )
+        for row in self.db.all(
+            "SELECT id, stop_requested FROM executions WHERE state='running' AND stop_requested IS NOT NULL"
+        ):
+            await self.executor.call("terminate", {"ids": [row["id"]], "reason": row["stop_requested"]})
+        if any(row["stop_requested"] for row in running):
+            state = await self.executor.call("status")
         self.vpn_states = {v["id"]: v for v in state["vpns"]}
         known = {e["id"]: e for e in state["executions"]}
         for row in self.db.all("SELECT id FROM executions WHERE state='running'"):
@@ -243,15 +249,32 @@ class Gate:
 
     # -- stopping things -----------------------------------------------------
 
-    async def terminate(self, reason: str, **selection: Any) -> list[str]:
-        """Stop running work. Safe to call while the executor is down."""
+    async def terminate(
+        self,
+        reason: str,
+        *,
+        agent_id: str | None = None,
+        server_id: str | None = None,
+        ids: list[str] | None = None,
+    ) -> list[str]:
+        """Stop running work. If the executor is down, it stops as soon as it is back."""
+        chosen = [
+            row["id"]
+            for row in self.db.all("SELECT id, agent_id, server_id FROM executions WHERE state='running'")
+            if (agent_id is None or row["agent_id"] == agent_id)
+            and (server_id is None or row["server_id"] == server_id)
+            and (ids is None or row["id"] in ids)
+        ]
+        with self.db.transaction():
+            for execution_id in chosen:
+                self.db.update("executions", execution_id, {"stop_requested": reason})
+        selection = {"agent_id": agent_id, "server_id": server_id, "ids": ids, "reason": reason}
         try:
-            result = await self.executor.call("terminate", {**selection, "reason": reason})
+            await self.executor.call("terminate", selection)
         except GateError as exc:
             if exc.code != "component_unavailable":
                 raise
-            return []
-        return list(result["terminated"])
+        return chosen
 
     async def set_kill_switch(self, active: bool) -> None:
         # Stored first: if the executor is down, it stays frozen after it starts.
