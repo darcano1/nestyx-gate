@@ -155,15 +155,17 @@ def client_configs(gate: Gate) -> list[s.ClientConfig]:
     url = f"https://{host}:{gate.config.mcp.port}/mcp"
     env = "NESTYX_GATE_TOKEN"
     opencode = {
+        "$schema": "https://opencode.ai/config.json",
         "mcp": {
-            "nestyx-gate": {
-                "type": "remote",
-                "url": url,
-                "enabled": True,
-                "oauth": False,
-                "headers": {"Authorization": f"Bearer {{env:{env}}}"},
+            "servers": {
+                "nestyx-gate": {
+                    "type": "remote",
+                    "url": url,
+                    "oauth": False,
+                    "headers": {"Authorization": f"Bearer {{env:{env}}}"},
+                }
             }
-        }
+        },
     }
     stdio = {
         "mcpServers": {
@@ -181,14 +183,15 @@ def client_configs(gate: Gate) -> list[s.ClientConfig]:
             title="Claude Code",
             file=None,
             language="bash",
-            content=f"claude mcp add --transport http nestyx-gate {url} \\\n"
-            f'  --header "Authorization: Bearer ${env}"',
+            # Single quotes: the variable name is stored, not the token.
+            content=f"claude mcp add --transport http nestyx-gate {url}"
+            f" --header 'Authorization: Bearer ${{{env}}}'",
             note=f"{trust} Start Claude Code with NODE_EXTRA_CA_CERTS pointing to it.",
         ),
         s.ClientConfig(
             client="opencode",
             title="OpenCode",
-            file="opencode.json",
+            file="opencode.jsonc",
             language="json",
             content=json.dumps(opencode, indent=2),
             note=f"{trust} Start OpenCode with NODE_EXTRA_CA_CERTS pointing to it.",
@@ -199,7 +202,7 @@ def client_configs(gate: Gate) -> list[s.ClientConfig]:
             file="~/.codex/config.toml",
             language="toml",
             content=f'[mcp_servers.nestyx-gate]\nurl = "{url}"\nbearer_token_env_var = "{env}"\ntool_timeout_sec = 90\n',
-            note=f"{trust} Codex uses the certificates of the operating system.",
+            note=f"{trust} Start Codex with CODEX_CA_CERTIFICATE pointing to it.",
         ),
         s.ClientConfig(
             client="stdio",
