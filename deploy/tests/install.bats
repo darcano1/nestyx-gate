@@ -110,6 +110,7 @@ db() { cat "$R/var/lib/nestyx-gate/control/control.db"; }
     grep -q 'systemctl enable nestyx-gate.target' "$CALLS"
     [ -e "$T/accounts/passwd-nestyx-ovpn" ]
     [ -e "$T/accounts/group-nestyx-tls" ]
+    [[ "$output" == *"https://gate.example.com:8443"* ]]
     [[ "$output" == *"setup-token"* ]]
     [ "$(grep -c '^systemctl.*openvpn' "$CALLS")" -eq 0 ]
 }

@@ -472,9 +472,10 @@ primary_address() {
     ip -4 route get 192.0.2.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -n1
 }
 
-print_next_steps() {
-    local address
-    address="$(primary_address)"
+print_next_steps() { # [name given with --host]
+    local address="${1:-}"
+    [[ -n "$address" ]] || address="$(primary_address)"
+    [[ "$address" != *:* ]] || address="[$address]"
     cat <<EOF
 
 Nestyx Gate $(current_version) is running.
@@ -549,7 +550,8 @@ cmd_install() {
         "Check the journal output above this run and retry."
     UNDO=()
     NEW_RELEASE=""
-    print_next_steps
+    # The certificate covers the names given, not necessarily the address.
+    print_next_steps "${hosts[1]:-}"
 }
 
 cmd_upgrade() {
