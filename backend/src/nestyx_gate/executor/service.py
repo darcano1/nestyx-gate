@@ -299,7 +299,10 @@ class Executor:
                             while data := handle.read(CHUNK):
                                 await call.send({}, data)
                         return info
-                async for data in remote.read(str(p["path"]), int(p["limit"])):
+                length = p.get("length")
+                async for data in remote.read(
+                    str(p["path"]), int(p["limit"]), int(p.get("offset", 0)), length
+                ):
                     size += len(data)
                     await call.send({}, data)
                 return {"bytes": size}

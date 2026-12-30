@@ -241,34 +241,35 @@ class AgentService:
         prefix = {"command": "cmd", "session": "ses"}.get(kind, "job")
         execution_id = new_id(prefix)
         shown = redact_patterns(sanitize(command))[:20000]
-        # The audit record comes first: no record, no execution.
-        self.gate.audit.record(
-            caller.actor,
-            action,
-            "started",
-            ("server", server["id"], server["alias"]),
-            execution_id=execution_id,
-            command=shown,
-            directory=options.get("directory"),
-            token=caller.token_id,
-        )
-        self.db.insert(
-            "executions",
-            {
-                "id": execution_id,
-                "kind": kind,
-                "agent_id": caller.agent["id"],
-                "agent_name": caller.agent["name"],
-                "server_id": server["id"],
-                "server_alias": server["alias"],
-                "workflow_id": workflow_id,
-                "title": redact_patterns(sanitize(title))[:200],
-                "command": shown,
-                "state": "running",
-                "timeout": timeout,
-                "started_at": time.time(),
-            },
-        )
+        # Stored before anything runs: no audit record, no execution.
+        with self.db.transaction():
+            self.gate.audit.record(
+                caller.actor,
+                action,
+                "started",
+                ("server", server["id"], server["alias"]),
+                execution_id=execution_id,
+                command=shown,
+                directory=options.get("directory"),
+                token=caller.token_id,
+            )
+            self.db.insert(
+                "executions",
+                {
+                    "id": execution_id,
+                    "kind": kind,
+                    "agent_id": caller.agent["id"],
+                    "agent_name": caller.agent["name"],
+                    "server_id": server["id"],
+                    "server_alias": server["alias"],
+                    "workflow_id": workflow_id,
+                    "title": redact_patterns(sanitize(title))[:200],
+                    "command": shown,
+                    "state": "running",
+                    "timeout": timeout,
+                    "started_at": time.time(),
+                },
+            )
         try:
             await self.gate.executor.call(
                 "exec.start",
@@ -662,23 +663,18 @@ class AgentService:
     async def _download_file(self, caller: Caller, args: t.DownloadFile) -> Json:
         server, access = self._server(caller, args.server)
         self._record_file(caller, server, "file.download", args.path)
-        limit = self.gate.setting("max_transfer_mb") * 1024 * 1024
         params = {
             "target": self.gate.target(server),
             "roots": access.roots,
             "path": args.path,
-            "limit": limit,
+            "limit": INLINE_LIMIT,
+            "offset": args.offset,
+            # One byte more than asked tells whether the file continues.
+            "length": args.max_bytes + 1,
         }
-        wanted_end = args.offset + args.max_bytes
-        data, position = b"", 0
-        complete = True
-        async for _, chunk in self.gate.executor.stream("files.get", params):
-            start, end = max(args.offset - position, 0), max(wanted_end - position, 0)
-            data += chunk[start:end]
-            position += len(chunk)
-            if position > wanted_end:
-                complete = False
-                break
+        data = b"".join([chunk async for _, chunk in self.gate.executor.stream("files.get", params)])
+        complete = len(data) <= args.max_bytes
+        data = data[: args.max_bytes]
         if args.encoding == "base64":
             content = base64.b64encode(data).decode()
         else:

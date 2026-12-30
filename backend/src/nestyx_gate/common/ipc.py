@@ -27,6 +27,7 @@ log = logging.getLogger("nestyx_gate.ipc")
 MAX_JSON = 8 * 1024 * 1024
 MAX_BINARY = 1024 * 1024
 CHUNK = 256 * 1024
+BUFFER = 1024 * 1024
 _HEADER = struct.Struct(">II")
 _UCRED = struct.Struct("3i")
 
@@ -108,7 +109,7 @@ class Server:
 
     async def start(self) -> None:
         self.path.unlink(missing_ok=True)
-        self._server = await asyncio.start_unix_server(self._serve, path=str(self.path))
+        self._server = await asyncio.start_unix_server(self._serve, path=str(self.path), limit=BUFFER)
         # Access is decided by SO_PEERCRED below; the mode only has to let the
         # peer user reach the socket.
         self.path.chmod(0o666)
@@ -179,7 +180,7 @@ class Client:
 
     async def _open(self) -> tuple[asyncio.StreamReader, asyncio.StreamWriter]:
         try:
-            return await asyncio.open_unix_connection(str(self.path))
+            return await asyncio.open_unix_connection(str(self.path), limit=BUFFER)
         except OSError as exc:
             raise GateError("component_unavailable", f"The {self._unavailable} is not running.", 503) from exc
 

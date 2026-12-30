@@ -11,7 +11,7 @@ import stat
 import tarfile
 import tempfile
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator, AsyncIterator
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -24,6 +24,9 @@ from .ssh import SshPool, Target
 Json = dict[str, Any]
 
 CHUNK = 256 * 1024
+#: One read or write of this size is split into parallel SFTP requests. Smaller
+#: ones would wait for a round trip each, which is slow through a VPN.
+WINDOW = 4 * 1024 * 1024
 MAX_ENTRIES = 1000
 MAX_ARCHIVE_FILES = 20000
 
@@ -48,6 +51,35 @@ def _binary(data: str | bytes) -> bytes:
     """Files are opened without an encoding, so AsyncSSH returns bytes."""
     assert isinstance(data, bytes)
     return data
+
+
+async def _ahead(source: AsyncIterator[bytes]) -> AsyncGenerator[bytes]:
+    """Fetch the next item while the consumer is busy with the current one."""
+
+    async def fetch() -> bytes | None:
+        return await anext(source, None)
+
+    task = asyncio.create_task(fetch())
+    try:
+        while (item := await task) is not None:
+            task = asyncio.create_task(fetch())
+            yield item
+    finally:
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError, Exception):
+            await task
+
+
+async def _windows(source: AsyncIterator[bytes]) -> AsyncIterator[bytes]:
+    """Collect small network reads into windows."""
+    buffer = bytearray()
+    async for data in source:
+        buffer += data
+        if len(buffer) >= WINDOW:
+            yield bytes(buffer)
+            buffer.clear()
+    if buffer:
+        yield bytes(buffer)
 
 
 def _normalise(path: str, windows: bool) -> str:
@@ -149,20 +181,35 @@ class Files:
         entries.sort(key=lambda e: (e["type"] != "directory", e["name"]))
         return {"path": sanitize(real), "entries": entries, "truncated": truncated}
 
-    async def read(self, path: str, limit: int) -> AsyncIterator[bytes]:
+    async def read(
+        self, path: str, limit: int, offset: int = 0, length: int | None = None
+    ) -> AsyncIterator[bytes]:
+        """Read a file, or only ``length`` bytes of it, whatever its size."""
         real = await self.existing(path)
         attrs = await self._sftp.lstat(real)
         if not stat.S_ISREG(attrs.permissions or 0):
             raise GateError("not_a_file", "The path is not a regular file.")
-        if (attrs.size or 0) > limit:
+        if length is None and (attrs.size or 0) > limit:
             raise GateError("file_too_large", f"The file is larger than the limit of {limit} bytes.", 413)
-        sent = 0
         async with self._sftp.open(real, "rb", encoding=None) as handle:
-            while data := _binary(await handle.read(CHUNK)):
-                sent += len(data)
-                if sent > limit:
-                    raise GateError("file_too_large", f"The file is larger than {limit} bytes.", 413)
-                yield data
+            if length is not None:
+                data = _binary(await handle.read(length, offset))
+                for start in range(0, len(data), CHUNK):
+                    yield data[start : start + CHUNK]
+                return
+
+            async def windows() -> AsyncIterator[bytes]:
+                while data := _binary(await handle.read(WINDOW)):
+                    yield data
+
+            sent = 0
+            async with contextlib.aclosing(_ahead(windows())) as ahead:
+                async for data in ahead:
+                    sent += len(data)
+                    if sent > limit:
+                        raise GateError("file_too_large", f"The file is larger than {limit} bytes.", 413)
+                    for start in range(0, len(data), CHUNK):
+                        yield data[start : start + CHUNK]
 
     async def write(self, path: str, data: AsyncIterator[bytes], limit: int, mode: int | None) -> Json:
         """Write next to the destination, then rename, so readers never see half a file."""
@@ -177,8 +224,11 @@ class Files:
         temporary = posixpath.join(parent, f".{name[:100]}.nestyx-{secrets.token_hex(4)}")
         size = 0
         try:
-            async with self._sftp.open(temporary, "xb", encoding=None) as handle:
-                async for chunk in data:
+            async with (
+                self._sftp.open(temporary, "xb", encoding=None) as handle,
+                contextlib.aclosing(_ahead(_windows(data))) as windows,
+            ):
+                async for chunk in windows:
                     size += len(chunk)
                     if size > limit:
                         raise GateError(

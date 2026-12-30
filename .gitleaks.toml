@@ -1,0 +1,7 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Test credentials carry the word synthetic"
+regexTarget = "secret"
+regexes = ['''synthetic''']

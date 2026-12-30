@@ -162,6 +162,14 @@ class SshPool:
                     agent_forwarding=False,
                     x11_forwarding=False,
                     gss_host=None,
+                    # Current ciphers only; AES first because servers have it in hardware.
+                    encryption_algs=[
+                        "aes256-gcm@openssh.com",
+                        "aes128-gcm@openssh.com",
+                        "chacha20-poly1305@openssh.com",
+                        "aes256-ctr",
+                        "aes128-ctr",
+                    ],
                     # Only the pinned host keys count, not CAs from a home directory.
                     x509_trusted_certs=None,
                     x509_trusted_cert_paths=[],

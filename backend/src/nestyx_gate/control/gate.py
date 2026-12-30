@@ -231,21 +231,22 @@ class Gate:
         row = self.db.one("SELECT * FROM executions WHERE id=? AND state='running'", execution_id)
         if row is None:
             return
-        self.db.update(
-            "executions",
-            execution_id,
-            {"state": state, "reason": reason, "exit_code": exit_code, "finished_at": at or time.time()},
-        )
-        self.audit.record(
-            SYSTEM,
-            f"{row['kind']}.finished",
-            state,
-            ("server", row["server_id"], row["server_alias"]),
-            execution_id=execution_id,
-            agent=row["agent_name"],
-            exit_code=exit_code,
-            reason=reason,
-        )
+        with self.db.transaction():
+            self.db.update(
+                "executions",
+                execution_id,
+                {"state": state, "reason": reason, "exit_code": exit_code, "finished_at": at or time.time()},
+            )
+            self.audit.record(
+                SYSTEM,
+                f"{row['kind']}.finished",
+                state,
+                ("server", row["server_id"], row["server_alias"]),
+                execution_id=execution_id,
+                agent=row["agent_name"],
+                exit_code=exit_code,
+                reason=reason,
+            )
 
     # -- stopping things -----------------------------------------------------
 
