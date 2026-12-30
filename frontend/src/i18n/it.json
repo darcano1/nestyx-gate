@@ -60,8 +60,8 @@
     "connections": "Connessioni di rete",
     "credentials": "Credenziali",
     "agents": "Agenti AI",
-    "policies": "Regole di accesso",
-    "workflows": "Flussi di rilascio",
+    "policies": "Policy di accesso",
+    "workflows": "Workflow di rilascio",
     "sessions": "Sessioni attive",
     "jobs": "Processi",
     "audit": "Registro attività",
@@ -141,7 +141,7 @@
     "why": "Motivo: {{reason}}",
     "release": "Riattiva gli agenti",
     "releaseTitle": "Riattivare gli agenti?",
-    "releaseDescription": "Gli agenti possono tornare subito al lavoro, entro le loro regole di accesso. Ciò che è stato interrotto non riprende.",
+    "releaseDescription": "Gli agenti possono tornare subito al lavoro, entro le loro policy di accesso. Ciò che è stato interrotto non riprende.",
     "releasedToast": "Gli agenti possono di nuovo lavorare.",
     "adminOnly": "Solo un amministratore può riattivare l'accesso.",
     "unconfirmed_one": "{{count}} processo non risulta ancora fermo. Il gateway continua a provare.",
@@ -150,7 +150,7 @@
   "mode": {
     "read_only": "Sola lettura",
     "restricted": "Comandi elencati",
-    "workflows": "Flussi di rilascio",
+    "workflows": "Workflow di rilascio",
     "full": "Accesso SSH completo"
   },
   "environment": {
@@ -165,7 +165,7 @@
     "kinds": {
       "command": "Comando",
       "job": "Processo",
-      "workflow": "Flusso di rilascio",
+      "workflow": "Workflow",
       "session": "Sessione",
       "diagnostic": "Diagnostica"
     },
@@ -285,7 +285,7 @@
     }
   },
   "approval": {
-    "description": "Gli agenti attendono qui quando la loro regola di accesso prevede una decisione umana. Un'approvazione vale una sola volta, esattamente per la richiesta mostrata.",
+    "description": "Gli agenti attendono qui quando la loro policy di accesso prevede una decisione umana. Un'approvazione vale una sola volta, esattamente per la richiesta mostrata.",
     "waiting_one": "{{count}} richiesta in attesa.",
     "waiting_other": "{{count}} richieste in attesa.",
     "viewerHint": "Puoi leggere queste richieste. Per decidere serve il ruolo di operatore.",
@@ -294,7 +294,7 @@
     "ask": {
       "command": "{{agent}} vuole eseguire un comando su {{server}}",
       "upload": "{{agent}} vuole caricare file su {{server}}",
-      "workflow": "{{agent}} vuole avviare un flusso di rilascio su {{server}}",
+      "workflow": "{{agent}} vuole avviare un workflow su {{server}}",
       "session": "{{agent}} vuole aprire una sessione su {{server}}"
     },
     "exactRequest": "Richiesta esatta",
@@ -312,7 +312,7 @@
     "operations": {
       "command": "Comando",
       "upload": "Caricamento",
-      "workflow": "Flusso di rilascio",
+      "workflow": "Workflow",
       "session": "Sessione"
     },
     "decision": "Decisione",
@@ -329,7 +329,7 @@
   "server": {
     "one": "Server",
     "all": "Tutti i server",
-    "listDescription": "Macchine che gli agenti possono raggiungere tramite questo gateway, quando una regola di accesso lo permette.",
+    "listDescription": "Macchine che gli agenti possono raggiungere tramite questo gateway, quando una policy di accesso lo permette.",
     "add": "Aggiungi server",
     "added": "{{name}} è stato aggiunto.",
     "saved": "{{name}} è stato salvato.",
@@ -389,7 +389,7 @@
     "noActivity": "Nessun agente ha ancora lavorato su questo server.",
     "access": "Chi può raggiungerlo",
     "noAccess": "Nessun agente può raggiungere questo server.",
-    "policy": "Regola di accesso",
+    "policy": "Policy di accesso",
     "mode": "Modalità",
     "through": "Assegnata a",
     "throughGroup": "Gruppo {{name}}",
@@ -664,14 +664,14 @@
       "agentName": "Nome dell'agente",
       "agentHint": "Per esempio “claude-code, Anna”. Compare nel registro attività.",
       "server": "Può lavorare su",
-      "policy": "Regola di accesso",
-      "newReadOnly": "Nuova regola: guarda, non modifica nulla",
-      "newRestricted": "Nuova regola: solo i comandi che elenco",
+      "policy": "Policy di accesso",
+      "newReadOnly": "Nuova policy: guarda, non modifica nulla",
+      "newRestricted": "Nuova policy: solo i comandi che elenco",
       "hint": {
         "read_only": "L'agente può usare la diagnostica integrata e leggere i file nelle cartelle indicate sotto. Un buon inizio.",
         "restricted": "Come sopra, più i comandi che elenchi. Tutto il resto viene rifiutato."
       },
-      "policyName": "Nome della regola",
+      "policyName": "Nome della policy",
       "defaultPolicy": "Osservatore",
       "paths": "Cartelle che l'agente può leggere",
       "pathsHint": "Una per riga. Lascia vuoto per la sola diagnostica.",
@@ -988,7 +988,7 @@
     "broken": "Il registro è stato alterato",
     "brokenHint": "La catena si interrompe alla voce {{seq}}, dopo {{count}} voci corrette. Considera il gateway compromesso e confronta con la copia nel journal di sistema.",
     "export": "Esporta CSV",
-    "exportHint": "L’esportazione applica solo il testo cercato, non gli altri filtri, e contiene al massimo 50.000 voci.",
+    "exportHint": "L’esportazione applica gli stessi filtri e contiene al massimo 50.000 voci.",
     "tool": "Richiesta di un agente rifiutata: {{tool}}",
     "outcomes": {
       "success": "Riuscita",

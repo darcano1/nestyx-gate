@@ -279,7 +279,14 @@ async def audit(
 
 
 @router.get("/audit/export.csv", response_class=PlainTextResponse)
-async def export_audit(gate: GateDep, session: Admin, q: str | None = None) -> PlainTextResponse:
+async def export_audit(
+    gate: GateDep,
+    session: Admin,
+    q: Annotated[str | None, Query(max_length=200)] = None,
+    actor_type: str | None = None,
+    outcome: str | None = None,
+    target_id: str | None = None,
+) -> PlainTextResponse:
     columns = [
         "seq",
         "ts",
@@ -295,7 +302,7 @@ async def export_audit(gate: GateDep, session: Admin, q: str | None = None) -> P
     buffer = io.StringIO()
     writer = csv.writer(buffer)
     writer.writerow(columns)
-    for row in _audit_rows(gate, q, None, None, None, None, 50000):
+    for row in _audit_rows(gate, q, actor_type, outcome, target_id, None, 50000):
         values = [json.dumps(row[c]) if c == "detail" else row[c] for c in columns]
         # A leading =, +, - or @ would be run as a formula by a spreadsheet.
         writer.writerow([f"'{v}" if isinstance(v, str) and v[:1] in "=+-@\t\r" and v else v for v in values])

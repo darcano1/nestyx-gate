@@ -23,7 +23,7 @@ Tests use only the dashboard API and the MCP endpoint, like a user and an agent.
 | Secrets | stored secrets appear in no API answer, tool result, log, process list or database in clear |
 | Clients | the official MCP Python client over HTTP and through the connector, current and previous protocol revision |
 | Data | migrations, key rotation, encrypted backup and restore, audit chain |
-| Dashboard | Playwright in Chromium, desktop and phone size: first setup to first agent call, approvals, kill switch, servers, VPNs, sign-in, roles; accessibility rules (axe) in both themes |
+| Dashboard | Playwright in Chromium, desktop and phone size: first setup to first agent call, approvals, kill switch, servers, VPNs, keys, agents and tokens, policies, workflows, jobs, terminals, audit log, settings, accounts and roles; accessibility rules (axe) on every page in both themes |
 | Installer | `install.sh` and the Proxmox scripts against simulated system commands |
 
 ## Checked by hand

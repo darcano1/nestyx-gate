@@ -34,11 +34,14 @@ class Rules(BaseModel):
     @field_validator("allowed_commands")
     @classmethod
     def _commands(cls, value: list[str]) -> list[str]:
-        for template in value:
+        problems = []
+        for number, template in enumerate(value, 1):
             try:
                 check_template(template)
             except GateError as exc:
-                raise ValueError(exc.message) from None
+                problems.append(f"Command {number}: {exc.message}")
+        if problems:
+            raise ValueError(" ".join(problems))
         return value
 
     @field_validator("allowed_paths")
@@ -62,6 +65,8 @@ class PolicyInput(BaseModel):
     def _consistent(self) -> PolicyInput:
         if self.mode == "restricted" and not self.rules.allowed_commands:
             raise ValueError("A restricted policy needs at least one allowed command.")
+        if self.mode == "read_only" and self.rules.allow_upload:
+            raise ValueError("A read-only policy cannot allow uploads.")
         if self.mode != "full" and self.rules.allow_upload and not self.rules.allowed_paths:
             raise ValueError("Uploads need at least one allowed directory.")
         return self
@@ -93,7 +98,8 @@ class Access:
             "command": self.mode in ("restricted", "full"),
             "workflow": self.mode in ("workflows", "full"),
             "session": self.mode == "full",
-            "upload": self.mode == "full" or self.rules.allow_upload,
+            # Read-only means it, whatever a stored rule says.
+            "upload": self.mode == "full" or (self.mode != "read_only" and self.rules.allow_upload),
         }[operation]
 
     def require(self, operation: Operation) -> None:
@@ -114,7 +120,7 @@ class Access:
             "mode": self.mode,
             "allowed_commands": self.rules.allowed_commands if self.mode == "restricted" else [],
             "allowed_directories": self.roots if self.roots is not None else "all",
-            "uploads": self.mode == "full" or self.rules.allow_upload,
+            "uploads": self.allows("upload"),
             "approval_required_for": self.rules.require_approval,
             "expires_at": self.expires_at,
         }

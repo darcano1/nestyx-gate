@@ -2418,6 +2418,9 @@ export interface operations {
         parameters: {
             query?: {
                 q?: string | null;
+                actor_type?: string | null;
+                outcome?: string | null;
+                target_id?: string | null;
             };
             header?: never;
             path?: never;

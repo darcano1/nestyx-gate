@@ -988,7 +988,7 @@
     "broken": "The log has been altered",
     "brokenHint": "The chain breaks at record {{seq}}, after {{count}} correct records. Treat the gateway as compromised and compare with the copy in the system journal.",
     "export": "Export CSV",
-    "exportHint": "The export applies the search text only, not the other filters, and holds at most 50,000 records.",
+    "exportHint": "The export applies the same filters and holds at most 50,000 records.",
     "tool": "Refused agent request: {{tool}}",
     "outcomes": {
       "success": "Success",

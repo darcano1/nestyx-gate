@@ -21,6 +21,7 @@ First version.
 - WireGuard and OpenVPN import, one isolated network namespace per VPN, on-demand
   and always-on tunnels.
 - Encrypted credential store with key rotation; no way to read a secret back.
-- Dashboard with onboarding, live activity, audit log and kill switch.
+- Dashboard in English and Italian with onboarding, live activity, audit log and
+  kill switch.
 - Installers for Debian and Ubuntu, Proxmox VE scripts for a VM or an
   unprivileged container, encrypted backup, upgrade with rollback.

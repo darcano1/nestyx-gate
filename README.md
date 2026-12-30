@@ -87,7 +87,8 @@ directories, read deployment notes and run workflows. Jobs survive a lost
 connection and a restart of the gateway. Output is limited in size, cleaned of
 terminal tricks and marked as untrusted.
 
-Works with Linux, macOS and Windows servers that run OpenSSH.
+Made for Linux, macOS and Windows servers that run OpenSSH. So far only Linux servers
+are tested, see [Status](docs/STATUS.md).
 
 ## Know the limits
 

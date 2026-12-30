@@ -122,6 +122,10 @@ def test_read_only_mode(world: World) -> None:
     assert agent.refused("list_files", server="direct", path=f"{home}/sneaky") == "path_not_allowed"
     injected = {"service": "x; id"}
     assert agent.refused("run_diagnostic", server="direct", diagnostic="service_status", arguments=injected)
+    # No rule turns this mode into one that writes.
+    rules = {"allow_upload": True, "allowed_paths": [home]}
+    body = {"name": "read and write", "mode": "read_only", "rules": rules}
+    assert world.api.call("POST", "/policies", body, expect=422)["error"]["code"] == "invalid_request"
 
 
 def test_full_access_needs_the_global_switch(world: World) -> None:

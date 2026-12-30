@@ -136,6 +136,10 @@ function DeletePolicy({ policy, onDeleting }: { policy: Policy; onDeleting: (val
   )
 }
 
+/** The rule to store: full access always includes uploads, read-only never does. */
+const uploadsOf = ({ mode, upload }: { mode: Mode; upload: boolean }) =>
+  upload && mode !== 'full' && mode !== 'read_only'
+
 /** Which operations the mode can do at all, and so can require a person for. */
 function operations(mode: Mode, uploads: boolean): Operation[] {
   const all: [Operation, boolean][] = [
@@ -176,13 +180,13 @@ function PolicyForm({ policy, settings }: { policy?: Policy; settings: Settings 
             : templateErrors(values.commands, t).join('\n') || undefined,
       paths:
         lines(values.paths).map(check.path).find(Boolean) ??
-        (values.mode !== 'full' && values.upload && !lines(values.paths).length ? t('policy.uploadNeedsPath') : undefined),
+        (uploadsOf(values) && !lines(values.paths).length ? t('policy.uploadNeedsPath') : undefined),
       command_seconds: check.number(values.command_seconds, 5, 3600),
       job_seconds: check.number(values.job_seconds, 60, 172_800),
     }),
     codeFields: { name_taken: 'name' },
     onSubmit: async (values) => {
-      const uploads = values.mode !== 'full' && values.upload
+      const uploads = uploadsOf(values)
       const body: PolicyInput = {
         name: values.name,
         description: values.description,
@@ -221,7 +225,7 @@ function PolicyForm({ policy, settings }: { policy?: Policy; settings: Settings 
   })
   const guard = useUnsavedGuard(form.dirty)
   const { values } = form
-  const uploads = values.mode !== 'full' && values.upload
+  const uploads = uploadsOf(values)
   const commandErrors = form.error('commands')
   const liveErrors = values.mode === 'restricted' ? templateErrors(values.commands, t) : []
   return (
@@ -329,7 +333,7 @@ function PolicyForm({ policy, settings }: { policy?: Policy; settings: Settings 
         {values.mode === 'full' ? (
           <p className="text-ink-2">{t('policy.fullUploads')}</p>
         ) : (
-          (values.mode !== 'read_only' || rules?.allow_upload) && (
+          values.mode !== 'read_only' && (
             <Checkbox
               label={t('policy.upload')}
               hint={t('policy.uploadHint')}

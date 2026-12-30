@@ -8,6 +8,7 @@ test('an agent from its policy to its first command, and the end of its token', 
 
   await page.goto(`${lab.dashboard}/policies/new`)
   await page.getByLabel('Name', { exact: true }).fill('E2E reader')
+  await expect(page.getByRole('checkbox', { name: /^Allow uploads/ })).toHaveCount(0)
   await page.getByRole('radio', { name: 'Listed commands' }).check()
   const commands = page.getByLabel('Allowed commands')
   await commands.fill('cat {path} | sh')
@@ -222,6 +223,8 @@ test('the audit log can be searched, checked and exported', async ({ page, reque
   expect(saved.suggestedFilename()).toBe('nestyx-gate-audit.csv')
   const text = readFileSync(await saved.path(), 'utf8')
   expect(text).toContain('codex-ci')
+  // The filters of the page apply to the file too.
+  expect(text).not.toMatch(/,(success|succeeded|started),/)
   for (const secret of Object.values(lab.tokens)) expect(text).not.toContain(secret)
 })
 

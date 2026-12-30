@@ -103,7 +103,7 @@ export default function AuditPage() {
       download(
         '/api/audit/export.csv',
         'nestyx-gate-audit.csv',
-        filter.q ? new URLSearchParams({ q: filter.q }).toString() : '',
+        new URLSearchParams(Object.entries(filter).filter((entry): entry is [string, string] => Boolean(entry[1]))).toString(),
       ),
     refresh: ['audit'],
   })
