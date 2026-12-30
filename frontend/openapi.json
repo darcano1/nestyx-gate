@@ -1,0 +1,6079 @@
+{
+ "components": {
+  "schemas": {
+   "AgentIn": {
+    "additionalProperties": false,
+    "properties": {
+     "allowed_networks": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 50,
+      "title": "Allowed Networks",
+      "type": "array"
+     },
+     "description": {
+      "default": "",
+      "maxLength": 1000,
+      "title": "Description",
+      "type": "string"
+     },
+     "name": {
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "AgentIn",
+    "type": "object"
+   },
+   "AgentOut": {
+    "properties": {
+     "allowed_networks": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Allowed Networks",
+      "type": "array"
+     },
+     "created_at": {
+      "title": "Created At",
+      "type": "number"
+     },
+     "description": {
+      "title": "Description",
+      "type": "string"
+     },
+     "disabled": {
+      "title": "Disabled",
+      "type": "boolean"
+     },
+     "grants": {
+      "title": "Grants",
+      "type": "integer"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "last_seen_at": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Seen At"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "running": {
+      "title": "Running",
+      "type": "integer"
+     },
+     "tokens": {
+      "items": {
+       "$ref": "#/components/schemas/TokenOut"
+      },
+      "title": "Tokens",
+      "type": "array"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "description",
+     "disabled",
+     "allowed_networks",
+     "created_at",
+     "last_seen_at",
+     "tokens",
+     "grants",
+     "running"
+    ],
+    "title": "AgentOut",
+    "type": "object"
+   },
+   "AgentPatch": {
+    "additionalProperties": false,
+    "properties": {
+     "allowed_networks": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "maxItems": 50,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Allowed Networks"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "maxLength": 1000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "disabled": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Disabled"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "maxLength": 80,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     }
+    },
+    "title": "AgentPatch",
+    "type": "object"
+   },
+   "ApprovalOut": {
+    "properties": {
+     "agent": {
+      "$ref": "#/components/schemas/Reference"
+     },
+     "created_at": {
+      "title": "Created At",
+      "type": "number"
+     },
+     "decided_at": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Decided At"
+     },
+     "decided_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Decided By"
+     },
+     "expires_at": {
+      "title": "Expires At",
+      "type": "number"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "operation": {
+      "enum": [
+       "command",
+       "upload",
+       "workflow",
+       "session"
+      ],
+      "title": "Operation",
+      "type": "string"
+     },
+     "reason": {
+      "title": "Reason",
+      "type": "string"
+     },
+     "server": {
+      "$ref": "#/components/schemas/Reference"
+     },
+     "state": {
+      "enum": [
+       "pending",
+       "approved",
+       "denied",
+       "used",
+       "expired"
+      ],
+      "title": "State",
+      "type": "string"
+     },
+     "summary": {
+      "title": "Summary",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "agent",
+     "server",
+     "operation",
+     "summary",
+     "state",
+     "reason",
+     "created_at",
+     "expires_at",
+     "decided_by",
+     "decided_at"
+    ],
+    "title": "ApprovalOut",
+    "type": "object"
+   },
+   "AuditCheck": {
+    "properties": {
+     "broken_at": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Broken At"
+     },
+     "checked": {
+      "title": "Checked",
+      "type": "integer"
+     },
+     "ok": {
+      "title": "Ok",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "ok",
+     "checked",
+     "broken_at"
+    ],
+    "title": "AuditCheck",
+    "type": "object"
+   },
+   "AuditOut": {
+    "properties": {
+     "action": {
+      "title": "Action",
+      "type": "string"
+     },
+     "actor_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Actor Id"
+     },
+     "actor_name": {
+      "title": "Actor Name",
+      "type": "string"
+     },
+     "actor_type": {
+      "enum": [
+       "user",
+       "agent",
+       "system"
+      ],
+      "title": "Actor Type",
+      "type": "string"
+     },
+     "detail": {
+      "additionalProperties": true,
+      "title": "Detail",
+      "type": "object"
+     },
+     "ip": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ip"
+     },
+     "outcome": {
+      "title": "Outcome",
+      "type": "string"
+     },
+     "seq": {
+      "title": "Seq",
+      "type": "integer"
+     },
+     "target_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Target Id"
+     },
+     "target_name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Target Name"
+     },
+     "target_type": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Target Type"
+     },
+     "ts": {
+      "title": "Ts",
+      "type": "number"
+     }
+    },
+    "required": [
+     "seq",
+     "ts",
+     "actor_type",
+     "actor_id",
+     "actor_name",
+     "action",
+     "target_type",
+     "target_id",
+     "target_name",
+     "outcome",
+     "ip",
+     "detail"
+    ],
+    "title": "AuditOut",
+    "type": "object"
+   },
+   "AuditPage": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/AuditOut"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "next_before": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Before"
+     }
+    },
+    "required": [
+     "items",
+     "next_before"
+    ],
+    "title": "AuditPage",
+    "type": "object"
+   },
+   "ChangePasswordIn": {
+    "additionalProperties": false,
+    "properties": {
+     "current_password": {
+      "maxLength": 256,
+      "title": "Current Password",
+      "type": "string"
+     },
+     "new_password": {
+      "maxLength": 256,
+      "title": "New Password",
+      "type": "string"
+     }
+    },
+    "required": [
+     "current_password",
+     "new_password"
+    ],
+    "title": "ChangePasswordIn",
+    "type": "object"
+   },
+   "Checklist": {
+    "properties": {
+     "agent": {
+      "title": "Agent",
+      "type": "boolean"
+     },
+     "first_call": {
+      "title": "First Call",
+      "type": "boolean"
+     },
+     "grant": {
+      "title": "Grant",
+      "type": "boolean"
+     },
+     "server": {
+      "title": "Server",
+      "type": "boolean"
+     },
+     "tested": {
+      "title": "Tested",
+      "type": "boolean"
+     },
+     "vpn": {
+      "title": "Vpn",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "vpn",
+     "server",
+     "tested",
+     "agent",
+     "grant",
+     "first_call"
+    ],
+    "title": "Checklist",
+    "type": "object"
+   },
+   "ClientConfig": {
+    "properties": {
+     "client": {
+      "enum": [
+       "claude-code",
+       "opencode",
+       "codex",
+       "stdio"
+      ],
+      "title": "Client",
+      "type": "string"
+     },
+     "content": {
+      "title": "Content",
+      "type": "string"
+     },
+     "file": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "File"
+     },
+     "language": {
+      "title": "Language",
+      "type": "string"
+     },
+     "note": {
+      "title": "Note",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "client",
+     "title",
+     "file",
+     "language",
+     "content",
+     "note"
+    ],
+    "title": "ClientConfig",
+    "type": "object"
+   },
+   "ConfirmIn": {
+    "additionalProperties": false,
+    "properties": {
+     "password": {
+      "maxLength": 256,
+      "title": "Password",
+      "type": "string"
+     }
+    },
+    "required": [
+     "password"
+    ],
+    "title": "ConfirmIn",
+    "type": "object"
+   },
+   "CredentialGenerate": {
+    "additionalProperties": false,
+    "properties": {
+     "name": {
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "CredentialGenerate",
+    "type": "object"
+   },
+   "CredentialImport": {
+    "additionalProperties": false,
+    "properties": {
+     "name": {
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     },
+     "passphrase": {
+      "anyOf": [
+       {
+        "maxLength": 1024,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Passphrase"
+     },
+     "private_key": {
+      "maxLength": 65536,
+      "minLength": 1,
+      "title": "Private Key",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "private_key"
+    ],
+    "title": "CredentialImport",
+    "type": "object"
+   },
+   "CredentialOut": {
+    "properties": {
+     "algorithm": {
+      "title": "Algorithm",
+      "type": "string"
+     },
+     "created_at": {
+      "title": "Created At",
+      "type": "number"
+     },
+     "fingerprint": {
+      "title": "Fingerprint",
+      "type": "string"
+     },
+     "generated": {
+      "title": "Generated",
+      "type": "boolean"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "public_key": {
+      "title": "Public Key",
+      "type": "string"
+     },
+     "servers": {
+      "items": {
+       "$ref": "#/components/schemas/Reference"
+      },
+      "title": "Servers",
+      "type": "array"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "algorithm",
+     "fingerprint",
+     "public_key",
+     "generated",
+     "created_at",
+     "servers"
+    ],
+    "title": "CredentialOut",
+    "type": "object"
+   },
+   "Decision": {
+    "additionalProperties": false,
+    "properties": {
+     "approve": {
+      "title": "Approve",
+      "type": "boolean"
+     },
+     "reason": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "approve"
+    ],
+    "title": "Decision",
+    "type": "object"
+   },
+   "DirectoryEntry": {
+    "additionalProperties": false,
+    "properties": {
+     "description": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Description",
+      "type": "string"
+     },
+     "path": {
+      "maxLength": 1000,
+      "minLength": 1,
+      "title": "Path",
+      "type": "string"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "title": "DirectoryEntry",
+    "type": "object"
+   },
+   "Disconnect": {
+    "additionalProperties": false,
+    "properties": {
+     "force": {
+      "default": false,
+      "title": "Force",
+      "type": "boolean"
+     }
+    },
+    "title": "Disconnect",
+    "type": "object"
+   },
+   "EffectiveAccess": {
+    "properties": {
+     "expires_at": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expires At"
+     },
+     "mode": {
+      "anyOf": [
+       {
+        "enum": [
+         "read_only",
+         "restricted",
+         "workflows",
+         "full"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Mode"
+     },
+     "policy": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Reference"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "server": {
+      "$ref": "#/components/schemas/Reference"
+     },
+     "source": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source"
+     }
+    },
+    "required": [
+     "server",
+     "policy",
+     "mode",
+     "source",
+     "expires_at"
+    ],
+    "title": "EffectiveAccess",
+    "type": "object"
+   },
+   "ExecutionOut": {
+    "properties": {
+     "agent_id": {
+      "title": "Agent Id",
+      "type": "string"
+     },
+     "agent_name": {
+      "title": "Agent Name",
+      "type": "string"
+     },
+     "command": {
+      "title": "Command",
+      "type": "string"
+     },
+     "exit_code": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Exit Code"
+     },
+     "finished_at": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Finished At"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "kind": {
+      "enum": [
+       "command",
+       "job",
+       "workflow",
+       "session"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason"
+     },
+     "server_alias": {
+      "title": "Server Alias",
+      "type": "string"
+     },
+     "server_id": {
+      "title": "Server Id",
+      "type": "string"
+     },
+     "started_at": {
+      "title": "Started At",
+      "type": "number"
+     },
+     "state": {
+      "enum": [
+       "running",
+       "succeeded",
+       "failed",
+       "timed_out",
+       "cancelled",
+       "lost"
+      ],
+      "title": "State",
+      "type": "string"
+     },
+     "timeout": {
+      "title": "Timeout",
+      "type": "integer"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "workflow_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Workflow Id"
+     }
+    },
+    "required": [
+     "id",
+     "kind",
+     "agent_id",
+     "agent_name",
+     "server_id",
+     "server_alias",
+     "workflow_id",
+     "title",
+     "command",
+     "state",
+     "reason",
+     "exit_code",
+     "timeout",
+     "started_at",
+     "finished_at"
+    ],
+    "title": "ExecutionOut",
+    "type": "object"
+   },
+   "ExecutionOutput": {
+    "properties": {
+     "available": {
+      "title": "Available",
+      "type": "boolean"
+     },
+     "partial": {
+      "default": "",
+      "title": "Partial",
+      "type": "string"
+     },
+     "state": {
+      "enum": [
+       "running",
+       "succeeded",
+       "failed",
+       "timed_out",
+       "cancelled",
+       "lost"
+      ],
+      "title": "State",
+      "type": "string"
+     },
+     "stderr": {
+      "$ref": "#/components/schemas/OutputPart"
+     },
+     "stdout": {
+      "$ref": "#/components/schemas/OutputPart"
+     }
+    },
+    "required": [
+     "state",
+     "available",
+     "stdout",
+     "stderr"
+    ],
+    "title": "ExecutionOutput",
+    "type": "object"
+   },
+   "ExecutionPage": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/ExecutionOut"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "next_before": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Before"
+     }
+    },
+    "required": [
+     "items",
+     "next_before"
+    ],
+    "title": "ExecutionPage",
+    "type": "object"
+   },
+   "Finding": {
+    "properties": {
+     "code": {
+      "title": "Code",
+      "type": "string"
+     },
+     "level": {
+      "enum": [
+       "info",
+       "warning",
+       "error"
+      ],
+      "title": "Level",
+      "type": "string"
+     },
+     "line": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Line"
+     },
+     "message": {
+      "title": "Message",
+      "type": "string"
+     }
+    },
+    "required": [
+     "level",
+     "code",
+     "message"
+    ],
+    "title": "Finding",
+    "type": "object"
+   },
+   "GrantIn": {
+    "additionalProperties": false,
+    "properties": {
+     "agent_id": {
+      "title": "Agent Id",
+      "type": "string"
+     },
+     "expires_at": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expires At"
+     },
+     "group_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Group Id"
+     },
+     "policy_id": {
+      "title": "Policy Id",
+      "type": "string"
+     },
+     "server_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Server Id"
+     }
+    },
+    "required": [
+     "agent_id",
+     "policy_id"
+    ],
+    "title": "GrantIn",
+    "type": "object"
+   },
+   "GrantOut": {
+    "properties": {
+     "agent": {
+      "$ref": "#/components/schemas/Reference"
+     },
+     "created_at": {
+      "title": "Created At",
+      "type": "number"
+     },
+     "expires_at": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expires At"
+     },
+     "group": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Reference"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "mode": {
+      "enum": [
+       "read_only",
+       "restricted",
+       "workflows",
+       "full"
+      ],
+      "title": "Mode",
+      "type": "string"
+     },
+     "policy": {
+      "$ref": "#/components/schemas/Reference"
+     },
+     "server": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Reference"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "id",
+     "agent",
+     "server",
+     "group",
+     "policy",
+     "mode",
+     "expires_at",
+     "created_at"
+    ],
+    "title": "GrantOut",
+    "type": "object"
+   },
+   "GroupIn": {
+    "additionalProperties": false,
+    "properties": {
+     "description": {
+      "default": "",
+      "maxLength": 1000,
+      "title": "Description",
+      "type": "string"
+     },
+     "name": {
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "GroupIn",
+    "type": "object"
+   },
+   "GroupOut": {
+    "properties": {
+     "description": {
+      "title": "Description",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "servers": {
+      "items": {
+       "$ref": "#/components/schemas/Reference"
+      },
+      "title": "Servers",
+      "type": "array"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "description",
+     "servers"
+    ],
+    "title": "GroupOut",
+    "type": "object"
+   },
+   "HTTPValidationError": {
+    "properties": {
+     "detail": {
+      "items": {
+       "$ref": "#/components/schemas/ValidationError"
+      },
+      "title": "Detail",
+      "type": "array"
+     }
+    },
+    "title": "HTTPValidationError",
+    "type": "object"
+   },
+   "HostKey": {
+    "properties": {
+     "algorithm": {
+      "maxLength": 100,
+      "title": "Algorithm",
+      "type": "string"
+     },
+     "fingerprint": {
+      "maxLength": 200,
+      "title": "Fingerprint",
+      "type": "string"
+     },
+     "public_key": {
+      "maxLength": 20000,
+      "title": "Public Key",
+      "type": "string"
+     }
+    },
+    "required": [
+     "algorithm",
+     "fingerprint",
+     "public_key"
+    ],
+    "title": "HostKey",
+    "type": "object"
+   },
+   "KillSwitchIn": {
+    "additionalProperties": false,
+    "properties": {
+     "active": {
+      "title": "Active",
+      "type": "boolean"
+     },
+     "reason": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "active"
+    ],
+    "title": "KillSwitchIn",
+    "type": "object"
+   },
+   "LoginIn": {
+    "additionalProperties": false,
+    "properties": {
+     "password": {
+      "maxLength": 256,
+      "title": "Password",
+      "type": "string"
+     },
+     "username": {
+      "maxLength": 40,
+      "title": "Username",
+      "type": "string"
+     }
+    },
+    "required": [
+     "username",
+     "password"
+    ],
+    "title": "LoginIn",
+    "type": "object"
+   },
+   "Me": {
+    "properties": {
+     "csrf_token": {
+      "title": "Csrf Token",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "role": {
+      "enum": [
+       "admin",
+       "operator",
+       "viewer"
+      ],
+      "title": "Role",
+      "type": "string"
+     },
+     "username": {
+      "title": "Username",
+      "type": "string"
+     },
+     "version": {
+      "title": "Version",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "username",
+     "role",
+     "csrf_token",
+     "version"
+    ],
+    "title": "Me",
+    "type": "object"
+   },
+   "Ok": {
+    "properties": {
+     "ok": {
+      "default": true,
+      "title": "Ok",
+      "type": "boolean"
+     }
+    },
+    "title": "Ok",
+    "type": "object"
+   },
+   "OutputPart": {
+    "properties": {
+     "dropped": {
+      "title": "Dropped",
+      "type": "boolean"
+     },
+     "next": {
+      "title": "Next",
+      "type": "integer"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     },
+     "total": {
+      "title": "Total",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "text",
+     "next",
+     "total",
+     "dropped"
+    ],
+    "title": "OutputPart",
+    "type": "object"
+   },
+   "Overview": {
+    "properties": {
+     "agents": {
+      "title": "Agents",
+      "type": "integer"
+     },
+     "checklist": {
+      "$ref": "#/components/schemas/Checklist"
+     },
+     "denied_24h": {
+      "title": "Denied 24H",
+      "type": "integer"
+     },
+     "executor_connected": {
+      "title": "Executor Connected",
+      "type": "boolean"
+     },
+     "expiring_tokens": {
+      "title": "Expiring Tokens",
+      "type": "integer"
+     },
+     "full_access_enabled": {
+      "title": "Full Access Enabled",
+      "type": "boolean"
+     },
+     "kill_switch": {
+      "title": "Kill Switch",
+      "type": "boolean"
+     },
+     "operations_24h": {
+      "title": "Operations 24H",
+      "type": "integer"
+     },
+     "pending_approvals": {
+      "title": "Pending Approvals",
+      "type": "integer"
+     },
+     "recent": {
+      "items": {
+       "$ref": "#/components/schemas/ExecutionOut"
+      },
+      "title": "Recent",
+      "type": "array"
+     },
+     "running": {
+      "items": {
+       "$ref": "#/components/schemas/ExecutionOut"
+      },
+      "title": "Running",
+      "type": "array"
+     },
+     "servers": {
+      "title": "Servers",
+      "type": "integer"
+     },
+     "vault": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Vault"
+     },
+     "version": {
+      "title": "Version",
+      "type": "string"
+     },
+     "vpns": {
+      "title": "Vpns",
+      "type": "integer"
+     },
+     "vpns_up": {
+      "title": "Vpns Up",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "version",
+     "executor_connected",
+     "kill_switch",
+     "full_access_enabled",
+     "vault",
+     "servers",
+     "vpns",
+     "vpns_up",
+     "agents",
+     "pending_approvals",
+     "running",
+     "recent",
+     "denied_24h",
+     "operations_24h",
+     "expiring_tokens",
+     "checklist"
+    ],
+    "title": "Overview",
+    "type": "object"
+   },
+   "Parameter": {
+    "additionalProperties": false,
+    "properties": {
+     "default": {
+      "anyOf": [
+       {
+        "maxLength": 1000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Default"
+     },
+     "description": {
+      "default": "",
+      "maxLength": 300,
+      "title": "Description",
+      "type": "string"
+     },
+     "name": {
+      "pattern": "^[A-Za-z][A-Za-z0-9_]{0,39}$",
+      "title": "Name",
+      "type": "string"
+     },
+     "pattern": {
+      "default": "[A-Za-z0-9][A-Za-z0-9._/@:+-]{0,127}",
+      "maxLength": 300,
+      "title": "Pattern",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "Parameter",
+    "type": "object"
+   },
+   "PolicyInput": {
+    "additionalProperties": false,
+    "properties": {
+     "description": {
+      "default": "",
+      "maxLength": 1000,
+      "title": "Description",
+      "type": "string"
+     },
+     "mode": {
+      "enum": [
+       "read_only",
+       "restricted",
+       "workflows",
+       "full"
+      ],
+      "title": "Mode",
+      "type": "string"
+     },
+     "name": {
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     },
+     "rules": {
+      "$ref": "#/components/schemas/Rules"
+     }
+    },
+    "required": [
+     "name",
+     "mode"
+    ],
+    "title": "PolicyInput",
+    "type": "object"
+   },
+   "PolicyOut": {
+    "properties": {
+     "created_at": {
+      "title": "Created At",
+      "type": "number"
+     },
+     "description": {
+      "title": "Description",
+      "type": "string"
+     },
+     "grants": {
+      "title": "Grants",
+      "type": "integer"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "mode": {
+      "enum": [
+       "read_only",
+       "restricted",
+       "workflows",
+       "full"
+      ],
+      "title": "Mode",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "rules": {
+      "$ref": "#/components/schemas/Rules"
+     },
+     "updated_at": {
+      "title": "Updated At",
+      "type": "number"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "description",
+     "mode",
+     "rules",
+     "grants",
+     "created_at",
+     "updated_at"
+    ],
+    "title": "PolicyOut",
+    "type": "object"
+   },
+   "Reference": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name"
+    ],
+    "title": "Reference",
+    "type": "object"
+   },
+   "RepositoryEntry": {
+    "additionalProperties": false,
+    "properties": {
+     "branch": {
+      "default": "",
+      "maxLength": 200,
+      "title": "Branch",
+      "type": "string"
+     },
+     "description": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Description",
+      "type": "string"
+     },
+     "path": {
+      "maxLength": 1000,
+      "minLength": 1,
+      "title": "Path",
+      "type": "string"
+     },
+     "url": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "title": "RepositoryEntry",
+    "type": "object"
+   },
+   "Rules": {
+    "additionalProperties": false,
+    "description": "The adjustable part of a policy.",
+    "properties": {
+     "allow_upload": {
+      "default": false,
+      "title": "Allow Upload",
+      "type": "boolean"
+     },
+     "allowed_commands": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 200,
+      "title": "Allowed Commands",
+      "type": "array"
+     },
+     "allowed_paths": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 50,
+      "title": "Allowed Paths",
+      "type": "array"
+     },
+     "max_command_seconds": {
+      "default": 600,
+      "maximum": 3600.0,
+      "minimum": 5.0,
+      "title": "Max Command Seconds",
+      "type": "integer"
+     },
+     "max_job_seconds": {
+      "default": 14400,
+      "maximum": 172800.0,
+      "minimum": 60.0,
+      "title": "Max Job Seconds",
+      "type": "integer"
+     },
+     "require_approval": {
+      "items": {
+       "enum": [
+        "command",
+        "upload",
+        "workflow",
+        "session"
+       ],
+       "type": "string"
+      },
+      "title": "Require Approval",
+      "type": "array"
+     }
+    },
+    "title": "Rules",
+    "type": "object"
+   },
+   "ScanIn": {
+    "additionalProperties": false,
+    "properties": {
+     "host": {
+      "maxLength": 253,
+      "minLength": 1,
+      "title": "Host",
+      "type": "string"
+     },
+     "port": {
+      "default": 22,
+      "maximum": 65535.0,
+      "minimum": 1.0,
+      "title": "Port",
+      "type": "integer"
+     },
+     "vpn_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Vpn Id"
+     }
+    },
+    "required": [
+     "host"
+    ],
+    "title": "ScanIn",
+    "type": "object"
+   },
+   "ScanOut": {
+    "properties": {
+     "host_keys": {
+      "items": {
+       "$ref": "#/components/schemas/HostKey"
+      },
+      "title": "Host Keys",
+      "type": "array"
+     }
+    },
+    "required": [
+     "host_keys"
+    ],
+    "title": "ScanOut",
+    "type": "object"
+   },
+   "ServerIn": {
+    "additionalProperties": false,
+    "properties": {
+     "alias": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$",
+      "title": "Alias",
+      "type": "string"
+     },
+     "auth_kind": {
+      "enum": [
+       "key",
+       "password"
+      ],
+      "title": "Auth Kind",
+      "type": "string"
+     },
+     "credential_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Credential Id"
+     },
+     "deployment_notes": {
+      "default": "",
+      "maxLength": 20000,
+      "title": "Deployment Notes",
+      "type": "string"
+     },
+     "description": {
+      "default": "",
+      "maxLength": 2000,
+      "title": "Description",
+      "type": "string"
+     },
+     "directories": {
+      "items": {
+       "$ref": "#/components/schemas/DirectoryEntry"
+      },
+      "maxItems": 50,
+      "title": "Directories",
+      "type": "array"
+     },
+     "environment": {
+      "default": "other",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,30}$",
+      "title": "Environment",
+      "type": "string"
+     },
+     "group_ids": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 50,
+      "title": "Group Ids",
+      "type": "array"
+     },
+     "host": {
+      "maxLength": 253,
+      "minLength": 1,
+      "title": "Host",
+      "type": "string"
+     },
+     "host_keys": {
+      "items": {
+       "$ref": "#/components/schemas/HostKey"
+      },
+      "maxItems": 6,
+      "minItems": 1,
+      "title": "Host Keys",
+      "type": "array"
+     },
+     "login_shell": {
+      "default": false,
+      "title": "Login Shell",
+      "type": "boolean"
+     },
+     "name": {
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     },
+     "password": {
+      "anyOf": [
+       {
+        "maxLength": 1024,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Password"
+     },
+     "platform": {
+      "default": "linux",
+      "enum": [
+       "linux",
+       "macos",
+       "windows"
+      ],
+      "title": "Platform",
+      "type": "string"
+     },
+     "port": {
+      "default": 22,
+      "maximum": 65535.0,
+      "minimum": 1.0,
+      "title": "Port",
+      "type": "integer"
+     },
+     "repositories": {
+      "items": {
+       "$ref": "#/components/schemas/RepositoryEntry"
+      },
+      "maxItems": 50,
+      "title": "Repositories",
+      "type": "array"
+     },
+     "tags": {
+      "items": {
+       "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,40}$",
+       "type": "string"
+      },
+      "maxItems": 20,
+      "title": "Tags",
+      "type": "array"
+     },
+     "username": {
+      "maxLength": 100,
+      "minLength": 1,
+      "pattern": "^[^\\s\\x00-\\x1f]+$",
+      "title": "Username",
+      "type": "string"
+     },
+     "vpn_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Vpn Id"
+     }
+    },
+    "required": [
+     "alias",
+     "name",
+     "host",
+     "username",
+     "auth_kind",
+     "host_keys"
+    ],
+    "title": "ServerIn",
+    "type": "object"
+   },
+   "ServerOut": {
+    "properties": {
+     "alias": {
+      "title": "Alias",
+      "type": "string"
+     },
+     "auth_kind": {
+      "enum": [
+       "key",
+       "password"
+      ],
+      "title": "Auth Kind",
+      "type": "string"
+     },
+     "created_at": {
+      "title": "Created At",
+      "type": "number"
+     },
+     "credential": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Reference"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "deployment_notes": {
+      "title": "Deployment Notes",
+      "type": "string"
+     },
+     "description": {
+      "title": "Description",
+      "type": "string"
+     },
+     "directories": {
+      "items": {
+       "$ref": "#/components/schemas/DirectoryEntry"
+      },
+      "title": "Directories",
+      "type": "array"
+     },
+     "environment": {
+      "title": "Environment",
+      "type": "string"
+     },
+     "groups": {
+      "items": {
+       "$ref": "#/components/schemas/Reference"
+      },
+      "title": "Groups",
+      "type": "array"
+     },
+     "host": {
+      "title": "Host",
+      "type": "string"
+     },
+     "host_keys": {
+      "items": {
+       "$ref": "#/components/schemas/HostKey"
+      },
+      "title": "Host Keys",
+      "type": "array"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "last_test": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/TestResult"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "login_shell": {
+      "title": "Login Shell",
+      "type": "boolean"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "platform": {
+      "enum": [
+       "linux",
+       "macos",
+       "windows"
+      ],
+      "title": "Platform",
+      "type": "string"
+     },
+     "port": {
+      "title": "Port",
+      "type": "integer"
+     },
+     "repositories": {
+      "items": {
+       "$ref": "#/components/schemas/RepositoryEntry"
+      },
+      "title": "Repositories",
+      "type": "array"
+     },
+     "tags": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Tags",
+      "type": "array"
+     },
+     "updated_at": {
+      "title": "Updated At",
+      "type": "number"
+     },
+     "username": {
+      "title": "Username",
+      "type": "string"
+     },
+     "vpn": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Reference"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "id",
+     "alias",
+     "name",
+     "description",
+     "environment",
+     "tags",
+     "host",
+     "port",
+     "username",
+     "platform",
+     "login_shell",
+     "auth_kind",
+     "credential",
+     "vpn",
+     "groups",
+     "host_keys",
+     "directories",
+     "repositories",
+     "deployment_notes",
+     "last_test",
+     "created_at",
+     "updated_at"
+    ],
+    "title": "ServerOut",
+    "type": "object"
+   },
+   "SettingsModel": {
+    "additionalProperties": false,
+    "properties": {
+     "approval_minutes": {
+      "maximum": 1440.0,
+      "minimum": 1.0,
+      "title": "Approval Minutes",
+      "type": "integer"
+     },
+     "audit_retention_days": {
+      "maximum": 3650.0,
+      "minimum": 30.0,
+      "title": "Audit Retention Days",
+      "type": "integer"
+     },
+     "full_access_enabled": {
+      "title": "Full Access Enabled",
+      "type": "boolean"
+     },
+     "job_retention_days": {
+      "maximum": 365.0,
+      "minimum": 1.0,
+      "title": "Job Retention Days",
+      "type": "integer"
+     },
+     "max_parallel_operations": {
+      "maximum": 50.0,
+      "minimum": 1.0,
+      "title": "Max Parallel Operations",
+      "type": "integer"
+     },
+     "max_transfer_mb": {
+      "maximum": 10240.0,
+      "minimum": 1.0,
+      "title": "Max Transfer Mb",
+      "type": "integer"
+     },
+     "requests_per_minute": {
+      "maximum": 6000.0,
+      "minimum": 10.0,
+      "title": "Requests Per Minute",
+      "type": "integer"
+     },
+     "session_idle_minutes": {
+      "maximum": 240.0,
+      "minimum": 1.0,
+      "title": "Session Idle Minutes",
+      "type": "integer"
+     },
+     "session_max_minutes": {
+      "maximum": 1440.0,
+      "minimum": 5.0,
+      "title": "Session Max Minutes",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "full_access_enabled",
+     "requests_per_minute",
+     "max_parallel_operations",
+     "approval_minutes",
+     "session_idle_minutes",
+     "session_max_minutes",
+     "max_transfer_mb",
+     "job_retention_days",
+     "audit_retention_days"
+    ],
+    "title": "SettingsModel",
+    "type": "object"
+   },
+   "SetupIn": {
+    "additionalProperties": false,
+    "properties": {
+     "password": {
+      "maxLength": 256,
+      "title": "Password",
+      "type": "string"
+     },
+     "token": {
+      "maxLength": 200,
+      "title": "Token",
+      "type": "string"
+     },
+     "username": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{1,39}$",
+      "title": "Username",
+      "type": "string"
+     }
+    },
+    "required": [
+     "token",
+     "username",
+     "password"
+    ],
+    "title": "SetupIn",
+    "type": "object"
+   },
+   "SetupStatus": {
+    "properties": {
+     "needs_setup": {
+      "title": "Needs Setup",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "needs_setup"
+    ],
+    "title": "SetupStatus",
+    "type": "object"
+   },
+   "Step": {
+    "additionalProperties": false,
+    "properties": {
+     "command": {
+      "maxLength": 20000,
+      "minLength": 1,
+      "title": "Command",
+      "type": "string"
+     },
+     "continue_on_error": {
+      "default": false,
+      "title": "Continue On Error",
+      "type": "boolean"
+     },
+     "name": {
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "command"
+    ],
+    "title": "Step",
+    "type": "object"
+   },
+   "TestResult": {
+    "properties": {
+     "at": {
+      "title": "At",
+      "type": "number"
+     },
+     "code": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Code"
+     },
+     "latency_ms": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Latency Ms"
+     },
+     "message": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Message"
+     },
+     "ok": {
+      "title": "Ok",
+      "type": "boolean"
+     },
+     "platform": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Platform"
+     },
+     "server_version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Server Version"
+     }
+    },
+    "required": [
+     "ok",
+     "at"
+    ],
+    "title": "TestResult",
+    "type": "object"
+   },
+   "TokenCreated": {
+    "properties": {
+     "created_at": {
+      "title": "Created At",
+      "type": "number"
+     },
+     "expires_at": {
+      "title": "Expires At",
+      "type": "number"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "last_ip": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Ip"
+     },
+     "last_used_at": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Used At"
+     },
+     "revoked_at": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Revoked At"
+     },
+     "token": {
+      "title": "Token",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "label",
+     "created_at",
+     "expires_at",
+     "revoked_at",
+     "last_used_at",
+     "last_ip",
+     "token"
+    ],
+    "title": "TokenCreated",
+    "type": "object"
+   },
+   "TokenIn": {
+    "additionalProperties": false,
+    "properties": {
+     "expires_in_days": {
+      "default": 90,
+      "maximum": 365.0,
+      "minimum": 1.0,
+      "title": "Expires In Days",
+      "type": "integer"
+     },
+     "label": {
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Label",
+      "type": "string"
+     }
+    },
+    "required": [
+     "label"
+    ],
+    "title": "TokenIn",
+    "type": "object"
+   },
+   "TokenOut": {
+    "properties": {
+     "created_at": {
+      "title": "Created At",
+      "type": "number"
+     },
+     "expires_at": {
+      "title": "Expires At",
+      "type": "number"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "last_ip": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Ip"
+     },
+     "last_used_at": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Used At"
+     },
+     "revoked_at": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Revoked At"
+     }
+    },
+    "required": [
+     "id",
+     "label",
+     "created_at",
+     "expires_at",
+     "revoked_at",
+     "last_used_at",
+     "last_ip"
+    ],
+    "title": "TokenOut",
+    "type": "object"
+   },
+   "UserIn": {
+    "additionalProperties": false,
+    "properties": {
+     "password": {
+      "maxLength": 256,
+      "title": "Password",
+      "type": "string"
+     },
+     "role": {
+      "enum": [
+       "admin",
+       "operator",
+       "viewer"
+      ],
+      "title": "Role",
+      "type": "string"
+     },
+     "username": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{1,39}$",
+      "title": "Username",
+      "type": "string"
+     }
+    },
+    "required": [
+     "username",
+     "password",
+     "role"
+    ],
+    "title": "UserIn",
+    "type": "object"
+   },
+   "UserOut": {
+    "properties": {
+     "created_at": {
+      "title": "Created At",
+      "type": "number"
+     },
+     "disabled": {
+      "title": "Disabled",
+      "type": "boolean"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "last_login_at": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Login At"
+     },
+     "role": {
+      "enum": [
+       "admin",
+       "operator",
+       "viewer"
+      ],
+      "title": "Role",
+      "type": "string"
+     },
+     "username": {
+      "title": "Username",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "username",
+     "role",
+     "disabled",
+     "created_at",
+     "last_login_at"
+    ],
+    "title": "UserOut",
+    "type": "object"
+   },
+   "UserPatch": {
+    "additionalProperties": false,
+    "properties": {
+     "disabled": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Disabled"
+     },
+     "password": {
+      "anyOf": [
+       {
+        "maxLength": 256,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Password"
+     },
+     "role": {
+      "anyOf": [
+       {
+        "enum": [
+         "admin",
+         "operator",
+         "viewer"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Role"
+     }
+    },
+    "title": "UserPatch",
+    "type": "object"
+   },
+   "ValidationError": {
+    "properties": {
+     "ctx": {
+      "title": "Context",
+      "type": "object"
+     },
+     "input": {
+      "title": "Input"
+     },
+     "loc": {
+      "items": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "integer"
+        }
+       ]
+      },
+      "title": "Location",
+      "type": "array"
+     },
+     "msg": {
+      "title": "Message",
+      "type": "string"
+     },
+     "type": {
+      "title": "Error Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "loc",
+     "msg",
+     "type"
+    ],
+    "title": "ValidationError",
+    "type": "object"
+   },
+   "VpnDiagnostics": {
+    "properties": {
+     "addresses": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Addresses",
+      "type": "array"
+     },
+     "device": {
+      "title": "Device",
+      "type": "string"
+     },
+     "firewall": {
+      "title": "Firewall",
+      "type": "string"
+     },
+     "log": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Log",
+      "type": "array"
+     },
+     "routes": {
+      "items": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "title": "Routes",
+      "type": "array"
+     }
+    },
+    "required": [
+     "device",
+     "addresses",
+     "routes",
+     "firewall",
+     "log"
+    ],
+    "title": "VpnDiagnostics",
+    "type": "object"
+   },
+   "VpnFile": {
+    "additionalProperties": false,
+    "properties": {
+     "attachments": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "maxProperties": 10,
+      "title": "Attachments",
+      "type": "object"
+     },
+     "kind": {
+      "enum": [
+       "wireguard",
+       "openvpn"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "text": {
+      "maxLength": 524288,
+      "minLength": 1,
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "kind",
+     "text"
+    ],
+    "title": "VpnFile",
+    "type": "object"
+   },
+   "VpnIn": {
+    "additionalProperties": false,
+    "properties": {
+     "always_on": {
+      "default": false,
+      "title": "Always On",
+      "type": "boolean"
+     },
+     "attachments": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "maxProperties": 10,
+      "title": "Attachments",
+      "type": "object"
+     },
+     "description": {
+      "default": "",
+      "maxLength": 1000,
+      "title": "Description",
+      "type": "string"
+     },
+     "dns": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 4,
+      "title": "Dns",
+      "type": "array"
+     },
+     "idle_timeout": {
+      "default": 300,
+      "maximum": 86400.0,
+      "minimum": 30.0,
+      "title": "Idle Timeout",
+      "type": "integer"
+     },
+     "key_passphrase": {
+      "anyOf": [
+       {
+        "maxLength": 1024,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Key Passphrase"
+     },
+     "kind": {
+      "enum": [
+       "wireguard",
+       "openvpn"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "name": {
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     },
+     "password": {
+      "anyOf": [
+       {
+        "maxLength": 1024,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Password"
+     },
+     "text": {
+      "maxLength": 524288,
+      "minLength": 1,
+      "title": "Text",
+      "type": "string"
+     },
+     "username": {
+      "anyOf": [
+       {
+        "maxLength": 1024,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Username"
+     }
+    },
+    "required": [
+     "kind",
+     "text",
+     "name"
+    ],
+    "title": "VpnIn",
+    "type": "object"
+   },
+   "VpnOut": {
+    "properties": {
+     "always_on": {
+      "title": "Always On",
+      "type": "boolean"
+     },
+     "created_at": {
+      "title": "Created At",
+      "type": "number"
+     },
+     "description": {
+      "title": "Description",
+      "type": "string"
+     },
+     "dns": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Dns",
+      "type": "array"
+     },
+     "findings": {
+      "items": {
+       "$ref": "#/components/schemas/Finding"
+      },
+      "title": "Findings",
+      "type": "array"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "idle_timeout": {
+      "title": "Idle Timeout",
+      "type": "integer"
+     },
+     "kind": {
+      "enum": [
+       "wireguard",
+       "openvpn"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "public": {
+      "additionalProperties": true,
+      "title": "Public",
+      "type": "object"
+     },
+     "servers": {
+      "items": {
+       "$ref": "#/components/schemas/Reference"
+      },
+      "title": "Servers",
+      "type": "array"
+     },
+     "status": {
+      "$ref": "#/components/schemas/VpnStatus"
+     },
+     "updated_at": {
+      "title": "Updated At",
+      "type": "number"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "description",
+     "kind",
+     "public",
+     "findings",
+     "dns",
+     "idle_timeout",
+     "always_on",
+     "created_at",
+     "updated_at",
+     "status",
+     "servers"
+    ],
+    "title": "VpnOut",
+    "type": "object"
+   },
+   "VpnPatch": {
+    "additionalProperties": false,
+    "properties": {
+     "always_on": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Always On"
+     },
+     "description": {
+      "anyOf": [
+       {
+        "maxLength": 1000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "dns": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "maxItems": 4,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Dns"
+     },
+     "idle_timeout": {
+      "anyOf": [
+       {
+        "maximum": 86400.0,
+        "minimum": 30.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Idle Timeout"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "maxLength": 80,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     }
+    },
+    "title": "VpnPatch",
+    "type": "object"
+   },
+   "VpnStatus": {
+    "properties": {
+     "connected_at": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Connected At"
+     },
+     "idle_since": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Idle Since"
+     },
+     "last_handshake": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Last Handshake"
+     },
+     "leases": {
+      "default": 0,
+      "title": "Leases",
+      "type": "integer"
+     },
+     "message": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Message"
+     },
+     "reason": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reason"
+     },
+     "rx_bytes": {
+      "default": 0,
+      "title": "Rx Bytes",
+      "type": "integer"
+     },
+     "state": {
+      "enum": [
+       "down",
+       "connecting",
+       "up",
+       "degraded",
+       "failed",
+       "unknown"
+      ],
+      "title": "State",
+      "type": "string"
+     },
+     "tx_bytes": {
+      "default": 0,
+      "title": "Tx Bytes",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "state"
+    ],
+    "title": "VpnStatus",
+    "type": "object"
+   },
+   "VpnValidation": {
+    "properties": {
+     "findings": {
+      "items": {
+       "$ref": "#/components/schemas/Finding"
+      },
+      "title": "Findings",
+      "type": "array"
+     },
+     "ok": {
+      "title": "Ok",
+      "type": "boolean"
+     },
+     "public": {
+      "additionalProperties": true,
+      "title": "Public",
+      "type": "object"
+     }
+    },
+    "required": [
+     "ok",
+     "findings",
+     "public"
+    ],
+    "title": "VpnValidation",
+    "type": "object"
+   },
+   "WorkflowInput": {
+    "additionalProperties": false,
+    "properties": {
+     "description": {
+      "default": "",
+      "maxLength": 2000,
+      "title": "Description",
+      "type": "string"
+     },
+     "directory": {
+      "anyOf": [
+       {
+        "maxLength": 1000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Directory"
+     },
+     "name": {
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     },
+     "parameters": {
+      "items": {
+       "$ref": "#/components/schemas/Parameter"
+      },
+      "maxItems": 20,
+      "title": "Parameters",
+      "type": "array"
+     },
+     "server_ids": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 500,
+      "title": "Server Ids",
+      "type": "array"
+     },
+     "steps": {
+      "items": {
+       "$ref": "#/components/schemas/Step"
+      },
+      "maxItems": 50,
+      "minItems": 1,
+      "title": "Steps",
+      "type": "array"
+     },
+     "timeout": {
+      "default": 1800,
+      "maximum": 172800.0,
+      "minimum": 10.0,
+      "title": "Timeout",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "name",
+     "steps"
+    ],
+    "title": "WorkflowInput",
+    "type": "object"
+   },
+   "WorkflowOut": {
+    "properties": {
+     "created_at": {
+      "title": "Created At",
+      "type": "number"
+     },
+     "description": {
+      "title": "Description",
+      "type": "string"
+     },
+     "directory": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Directory"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "parameters": {
+      "items": {
+       "$ref": "#/components/schemas/Parameter"
+      },
+      "title": "Parameters",
+      "type": "array"
+     },
+     "servers": {
+      "items": {
+       "$ref": "#/components/schemas/Reference"
+      },
+      "title": "Servers",
+      "type": "array"
+     },
+     "steps": {
+      "items": {
+       "$ref": "#/components/schemas/Step"
+      },
+      "title": "Steps",
+      "type": "array"
+     },
+     "timeout": {
+      "title": "Timeout",
+      "type": "integer"
+     },
+     "updated_at": {
+      "title": "Updated At",
+      "type": "number"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "description",
+     "directory",
+     "parameters",
+     "steps",
+     "timeout",
+     "servers",
+     "created_at",
+     "updated_at"
+    ],
+    "title": "WorkflowOut",
+    "type": "object"
+   }
+  }
+ },
+ "info": {
+  "title": "Nestyx Gate dashboard API",
+  "version": "0.1.0"
+ },
+ "openapi": "3.1.0",
+ "paths": {
+  "/api/agents": {
+   "get": {
+    "operationId": "agents_api_agents_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/AgentOut"
+         },
+         "title": "Response Agents Api Agents Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Agents",
+    "tags": [
+     "access"
+    ]
+   },
+   "post": {
+    "operationId": "create_agent_api_agents_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AgentIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgentOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create Agent",
+    "tags": [
+     "access"
+    ]
+   }
+  },
+  "/api/agents/{agent_id}": {
+   "delete": {
+    "operationId": "delete_agent_api_agents__agent_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "agent_id",
+      "required": true,
+      "schema": {
+       "title": "Agent Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Agent",
+    "tags": [
+     "access"
+    ]
+   },
+   "get": {
+    "operationId": "agent_api_agents__agent_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "agent_id",
+      "required": true,
+      "schema": {
+       "title": "Agent Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgentOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Agent",
+    "tags": [
+     "access"
+    ]
+   },
+   "patch": {
+    "operationId": "update_agent_api_agents__agent_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "agent_id",
+      "required": true,
+      "schema": {
+       "title": "Agent Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AgentPatch"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AgentOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Update Agent",
+    "tags": [
+     "access"
+    ]
+   }
+  },
+  "/api/agents/{agent_id}/access": {
+   "get": {
+    "description": "What the policy engine decides for every server, as the agent experiences it.",
+    "operationId": "agent_access_api_agents__agent_id__access_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "agent_id",
+      "required": true,
+      "schema": {
+       "title": "Agent Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/EffectiveAccess"
+         },
+         "title": "Response Agent Access Api Agents  Agent Id  Access Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Agent Access",
+    "tags": [
+     "access"
+    ]
+   }
+  },
+  "/api/agents/{agent_id}/stop": {
+   "post": {
+    "description": "Stop everything the agent is doing without changing its access.",
+    "operationId": "stop_agent_api_agents__agent_id__stop_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "agent_id",
+      "required": true,
+      "schema": {
+       "title": "Agent Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Stop Agent",
+    "tags": [
+     "access"
+    ]
+   }
+  },
+  "/api/agents/{agent_id}/tokens": {
+   "post": {
+    "operationId": "create_token_api_agents__agent_id__tokens_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "agent_id",
+      "required": true,
+      "schema": {
+       "title": "Agent Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TokenIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TokenCreated"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create Token",
+    "tags": [
+     "access"
+    ]
+   }
+  },
+  "/api/agents/{agent_id}/tokens/{token_id}": {
+   "delete": {
+    "operationId": "revoke_token_api_agents__agent_id__tokens__token_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "agent_id",
+      "required": true,
+      "schema": {
+       "title": "Agent Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "token_id",
+      "required": true,
+      "schema": {
+       "title": "Token Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Revoke Token",
+    "tags": [
+     "access"
+    ]
+   }
+  },
+  "/api/approvals": {
+   "get": {
+    "operationId": "approvals_api_approvals_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ApprovalOut"
+         },
+         "title": "Response Approvals Api Approvals Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Approvals",
+    "tags": [
+     "operations"
+    ]
+   }
+  },
+  "/api/approvals/{approval_id}/decision": {
+   "post": {
+    "operationId": "decide_api_approvals__approval_id__decision_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "approval_id",
+      "required": true,
+      "schema": {
+       "title": "Approval Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Decision"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApprovalOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Decide",
+    "tags": [
+     "operations"
+    ]
+   }
+  },
+  "/api/audit": {
+   "get": {
+    "operationId": "audit_api_audit_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 200,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Q"
+      }
+     },
+     {
+      "in": "query",
+      "name": "actor_type",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Actor Type"
+      }
+     },
+     {
+      "in": "query",
+      "name": "outcome",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Outcome"
+      }
+     },
+     {
+      "in": "query",
+      "name": "target_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Target Id"
+      }
+     },
+     {
+      "in": "query",
+      "name": "before",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Before"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AuditPage"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Audit",
+    "tags": [
+     "operations"
+    ]
+   }
+  },
+  "/api/audit/export.csv": {
+   "get": {
+    "operationId": "export_audit_api_audit_export_csv_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Q"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "text/plain": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Export Audit",
+    "tags": [
+     "operations"
+    ]
+   }
+  },
+  "/api/audit/verify": {
+   "get": {
+    "operationId": "verify_audit_api_audit_verify_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AuditCheck"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Verify Audit",
+    "tags": [
+     "operations"
+    ]
+   }
+  },
+  "/api/auth/confirm": {
+   "post": {
+    "operationId": "confirm_api_auth_confirm_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ConfirmIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Confirm",
+    "tags": [
+     "accounts"
+    ]
+   }
+  },
+  "/api/auth/login": {
+   "post": {
+    "operationId": "login_api_auth_login_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LoginIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Me"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Login",
+    "tags": [
+     "accounts"
+    ]
+   }
+  },
+  "/api/auth/logout": {
+   "post": {
+    "operationId": "logout_api_auth_logout_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Logout",
+    "tags": [
+     "accounts"
+    ]
+   }
+  },
+  "/api/auth/me": {
+   "get": {
+    "operationId": "me_api_auth_me_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Me"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Me",
+    "tags": [
+     "accounts"
+    ]
+   }
+  },
+  "/api/auth/password": {
+   "post": {
+    "operationId": "change_password_api_auth_password_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ChangePasswordIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Change Password",
+    "tags": [
+     "accounts"
+    ]
+   }
+  },
+  "/api/ca.crt": {
+   "get": {
+    "operationId": "ca_certificate_api_ca_crt_get",
+    "responses": {
+     "200": {
+      "content": {
+       "text/plain": {
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Ca Certificate",
+    "tags": [
+     "operations"
+    ]
+   }
+  },
+  "/api/client-configs": {
+   "get": {
+    "operationId": "configs_api_client_configs_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ClientConfig"
+         },
+         "title": "Response Configs Api Client Configs Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Configs",
+    "tags": [
+     "access"
+    ]
+   }
+  },
+  "/api/credentials": {
+   "get": {
+    "operationId": "credentials_api_credentials_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/CredentialOut"
+         },
+         "title": "Response Credentials Api Credentials Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Credentials",
+    "tags": [
+     "inventory"
+    ]
+   }
+  },
+  "/api/credentials/generate": {
+   "post": {
+    "operationId": "generate_credential_api_credentials_generate_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CredentialGenerate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CredentialOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Generate Credential",
+    "tags": [
+     "inventory"
+    ]
+   }
+  },
+  "/api/credentials/import": {
+   "post": {
+    "operationId": "import_credential_api_credentials_import_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CredentialImport"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CredentialOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Import Credential",
+    "tags": [
+     "inventory"
+    ]
+   }
+  },
+  "/api/credentials/{credential_id}": {
+   "delete": {
+    "operationId": "delete_credential_api_credentials__credential_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "credential_id",
+      "required": true,
+      "schema": {
+       "title": "Credential Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Credential",
+    "tags": [
+     "inventory"
+    ]
+   }
+  },
+  "/api/events": {
+   "get": {
+    "description": "Server-sent events. They say what changed; the client then reloads it.",
+    "operationId": "events_api_events_get",
+    "responses": {
+     "200": {
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Events",
+    "tags": [
+     "operations"
+    ]
+   }
+  },
+  "/api/executions": {
+   "get": {
+    "operationId": "executions_api_executions_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "kind",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "items": {
+          "enum": [
+           "command",
+           "job",
+           "workflow",
+           "session"
+          ],
+          "type": "string"
+         },
+         "type": "array"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Kind"
+      }
+     },
+     {
+      "in": "query",
+      "name": "state",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "running",
+          "succeeded",
+          "failed",
+          "timed_out",
+          "cancelled",
+          "lost"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "State"
+      }
+     },
+     {
+      "in": "query",
+      "name": "agent_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Agent Id"
+      }
+     },
+     {
+      "in": "query",
+      "name": "server_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Server Id"
+      }
+     },
+     {
+      "in": "query",
+      "name": "before",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Before"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ExecutionPage"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Executions",
+    "tags": [
+     "operations"
+    ]
+   }
+  },
+  "/api/executions/{execution_id}": {
+   "get": {
+    "operationId": "execution_api_executions__execution_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "execution_id",
+      "required": true,
+      "schema": {
+       "title": "Execution Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ExecutionOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Execution",
+    "tags": [
+     "operations"
+    ]
+   }
+  },
+  "/api/executions/{execution_id}/cancel": {
+   "post": {
+    "operationId": "cancel_execution_api_executions__execution_id__cancel_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "execution_id",
+      "required": true,
+      "schema": {
+       "title": "Execution Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ExecutionOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Cancel Execution",
+    "tags": [
+     "operations"
+    ]
+   }
+  },
+  "/api/executions/{execution_id}/output": {
+   "get": {
+    "operationId": "execution_output_api_executions__execution_id__output_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "execution_id",
+      "required": true,
+      "schema": {
+       "title": "Execution Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "stdout",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "minimum": 0,
+       "title": "Stdout",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "stderr",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "minimum": 0,
+       "title": "Stderr",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "wait",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 25,
+       "minimum": 0,
+       "title": "Wait",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ExecutionOutput"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Execution Output",
+    "tags": [
+     "operations"
+    ]
+   }
+  },
+  "/api/grants": {
+   "get": {
+    "operationId": "grants_api_grants_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/GrantOut"
+         },
+         "title": "Response Grants Api Grants Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Grants",
+    "tags": [
+     "access"
+    ]
+   },
+   "post": {
+    "operationId": "create_grant_api_grants_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GrantIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/GrantOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create Grant",
+    "tags": [
+     "access"
+    ]
+   }
+  },
+  "/api/grants/{grant_id}": {
+   "delete": {
+    "operationId": "delete_grant_api_grants__grant_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "grant_id",
+      "required": true,
+      "schema": {
+       "title": "Grant Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Grant",
+    "tags": [
+     "access"
+    ]
+   }
+  },
+  "/api/groups": {
+   "get": {
+    "operationId": "groups_api_groups_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/GroupOut"
+         },
+         "title": "Response Groups Api Groups Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Groups",
+    "tags": [
+     "inventory"
+    ]
+   },
+   "post": {
+    "operationId": "create_group_api_groups_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GroupIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/GroupOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create Group",
+    "tags": [
+     "inventory"
+    ]
+   }
+  },
+  "/api/groups/{group_id}": {
+   "delete": {
+    "operationId": "delete_group_api_groups__group_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "group_id",
+      "required": true,
+      "schema": {
+       "title": "Group Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Group",
+    "tags": [
+     "inventory"
+    ]
+   },
+   "put": {
+    "operationId": "update_group_api_groups__group_id__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "group_id",
+      "required": true,
+      "schema": {
+       "title": "Group Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GroupIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/GroupOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Update Group",
+    "tags": [
+     "inventory"
+    ]
+   }
+  },
+  "/api/kill-switch": {
+   "post": {
+    "operationId": "kill_switch_api_kill_switch_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/KillSwitchIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Kill Switch",
+    "tags": [
+     "operations"
+    ]
+   }
+  },
+  "/api/overview": {
+   "get": {
+    "operationId": "overview_api_overview_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Overview"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Overview",
+    "tags": [
+     "operations"
+    ]
+   }
+  },
+  "/api/policies": {
+   "get": {
+    "operationId": "policies_api_policies_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/PolicyOut"
+         },
+         "title": "Response Policies Api Policies Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Policies",
+    "tags": [
+     "access"
+    ]
+   },
+   "post": {
+    "operationId": "create_policy_api_policies_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PolicyInput"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PolicyOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create Policy",
+    "tags": [
+     "access"
+    ]
+   }
+  },
+  "/api/policies/{policy_id}": {
+   "delete": {
+    "operationId": "delete_policy_api_policies__policy_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "policy_id",
+      "required": true,
+      "schema": {
+       "title": "Policy Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Policy",
+    "tags": [
+     "access"
+    ]
+   },
+   "put": {
+    "operationId": "update_policy_api_policies__policy_id__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "policy_id",
+      "required": true,
+      "schema": {
+       "title": "Policy Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PolicyInput"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PolicyOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Update Policy",
+    "tags": [
+     "access"
+    ]
+   }
+  },
+  "/api/servers": {
+   "get": {
+    "operationId": "servers_api_servers_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ServerOut"
+         },
+         "title": "Response Servers Api Servers Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Servers",
+    "tags": [
+     "inventory"
+    ]
+   },
+   "post": {
+    "operationId": "create_server_api_servers_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ServerIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create Server",
+    "tags": [
+     "inventory"
+    ]
+   }
+  },
+  "/api/servers/scan": {
+   "post": {
+    "operationId": "scan_host_keys_api_servers_scan_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ScanIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ScanOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Scan Host Keys",
+    "tags": [
+     "inventory"
+    ]
+   }
+  },
+  "/api/servers/{server_id}": {
+   "delete": {
+    "operationId": "delete_server_api_servers__server_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "server_id",
+      "required": true,
+      "schema": {
+       "title": "Server Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Server",
+    "tags": [
+     "inventory"
+    ]
+   },
+   "get": {
+    "operationId": "server_api_servers__server_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "server_id",
+      "required": true,
+      "schema": {
+       "title": "Server Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Server",
+    "tags": [
+     "inventory"
+    ]
+   },
+   "put": {
+    "operationId": "update_server_api_servers__server_id__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "server_id",
+      "required": true,
+      "schema": {
+       "title": "Server Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ServerIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ServerOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Update Server",
+    "tags": [
+     "inventory"
+    ]
+   }
+  },
+  "/api/servers/{server_id}/test": {
+   "post": {
+    "operationId": "test_server_api_servers__server_id__test_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "server_id",
+      "required": true,
+      "schema": {
+       "title": "Server Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TestResult"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Test Server",
+    "tags": [
+     "inventory"
+    ]
+   }
+  },
+  "/api/settings": {
+   "get": {
+    "operationId": "settings_api_settings_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SettingsModel"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Settings",
+    "tags": [
+     "operations"
+    ]
+   },
+   "put": {
+    "operationId": "update_settings_api_settings_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SettingsModel"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SettingsModel"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Update Settings",
+    "tags": [
+     "operations"
+    ]
+   }
+  },
+  "/api/setup": {
+   "get": {
+    "operationId": "setup_status_api_setup_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SetupStatus"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Setup Status",
+    "tags": [
+     "accounts"
+    ]
+   },
+   "post": {
+    "operationId": "setup_api_setup_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SetupIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Me"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Setup",
+    "tags": [
+     "accounts"
+    ]
+   }
+  },
+  "/api/users": {
+   "get": {
+    "operationId": "users_api_users_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/UserOut"
+         },
+         "title": "Response Users Api Users Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Users",
+    "tags": [
+     "accounts"
+    ]
+   },
+   "post": {
+    "operationId": "create_user_api_users_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/UserIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UserOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create User",
+    "tags": [
+     "accounts"
+    ]
+   }
+  },
+  "/api/users/{user_id}": {
+   "delete": {
+    "operationId": "delete_user_api_users__user_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "user_id",
+      "required": true,
+      "schema": {
+       "title": "User Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete User",
+    "tags": [
+     "accounts"
+    ]
+   },
+   "patch": {
+    "operationId": "update_user_api_users__user_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "user_id",
+      "required": true,
+      "schema": {
+       "title": "User Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/UserPatch"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UserOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Update User",
+    "tags": [
+     "accounts"
+    ]
+   }
+  },
+  "/api/vpns": {
+   "get": {
+    "operationId": "vpns_api_vpns_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/VpnOut"
+         },
+         "title": "Response Vpns Api Vpns Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Vpns",
+    "tags": [
+     "inventory"
+    ]
+   },
+   "post": {
+    "operationId": "create_vpn_api_vpns_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/VpnIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/VpnOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create Vpn",
+    "tags": [
+     "inventory"
+    ]
+   }
+  },
+  "/api/vpns/validate": {
+   "post": {
+    "operationId": "validate_vpn_api_vpns_validate_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/VpnFile"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/VpnValidation"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Validate Vpn",
+    "tags": [
+     "inventory"
+    ]
+   }
+  },
+  "/api/vpns/{vpn_id}": {
+   "delete": {
+    "operationId": "delete_vpn_api_vpns__vpn_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "vpn_id",
+      "required": true,
+      "schema": {
+       "title": "Vpn Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Vpn",
+    "tags": [
+     "inventory"
+    ]
+   },
+   "get": {
+    "operationId": "vpn_api_vpns__vpn_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "vpn_id",
+      "required": true,
+      "schema": {
+       "title": "Vpn Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/VpnOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Vpn",
+    "tags": [
+     "inventory"
+    ]
+   },
+   "patch": {
+    "operationId": "update_vpn_api_vpns__vpn_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "vpn_id",
+      "required": true,
+      "schema": {
+       "title": "Vpn Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/VpnPatch"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/VpnOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Update Vpn",
+    "tags": [
+     "inventory"
+    ]
+   }
+  },
+  "/api/vpns/{vpn_id}/connect": {
+   "post": {
+    "operationId": "connect_vpn_api_vpns__vpn_id__connect_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "vpn_id",
+      "required": true,
+      "schema": {
+       "title": "Vpn Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/VpnOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Connect Vpn",
+    "tags": [
+     "inventory"
+    ]
+   }
+  },
+  "/api/vpns/{vpn_id}/diagnostics": {
+   "get": {
+    "operationId": "vpn_diagnostics_api_vpns__vpn_id__diagnostics_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "vpn_id",
+      "required": true,
+      "schema": {
+       "title": "Vpn Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/VpnDiagnostics"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Vpn Diagnostics",
+    "tags": [
+     "inventory"
+    ]
+   }
+  },
+  "/api/vpns/{vpn_id}/disconnect": {
+   "post": {
+    "operationId": "disconnect_vpn_api_vpns__vpn_id__disconnect_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "vpn_id",
+      "required": true,
+      "schema": {
+       "title": "Vpn Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Disconnect"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/VpnOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Disconnect Vpn",
+    "tags": [
+     "inventory"
+    ]
+   }
+  },
+  "/api/workflows": {
+   "get": {
+    "operationId": "workflows_api_workflows_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/WorkflowOut"
+         },
+         "title": "Response Workflows Api Workflows Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Workflows",
+    "tags": [
+     "access"
+    ]
+   },
+   "post": {
+    "operationId": "create_workflow_api_workflows_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/WorkflowInput"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WorkflowOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create Workflow",
+    "tags": [
+     "access"
+    ]
+   }
+  },
+  "/api/workflows/{workflow_id}": {
+   "delete": {
+    "operationId": "delete_workflow_api_workflows__workflow_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workflow_id",
+      "required": true,
+      "schema": {
+       "title": "Workflow Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Ok"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Workflow",
+    "tags": [
+     "access"
+    ]
+   },
+   "put": {
+    "operationId": "update_workflow_api_workflows__workflow_id__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "workflow_id",
+      "required": true,
+      "schema": {
+       "title": "Workflow Id",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/WorkflowInput"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WorkflowOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Update Workflow",
+    "tags": [
+     "access"
+    ]
+   }
+  }
+ }
+}
