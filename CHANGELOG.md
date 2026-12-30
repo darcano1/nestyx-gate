@@ -26,7 +26,7 @@ First version.
 - Servers with Linux, macOS (untested) and Windows; `cmd` or PowerShell as the
   shell of Windows servers.
 - Installers for Debian and Ubuntu, Proxmox VE scripts for a VM or an
-  unprivileged container (untested on a real node), Docker Compose, encrypted
-  backup, upgrade with rollback.
+  unprivileged container, Docker Compose, encrypted backup, upgrade with
+  rollback.
 
 What was tested and what was not is listed in [docs/STATUS.md](docs/STATUS.md).

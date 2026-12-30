@@ -1,9 +1,8 @@
 # Proxmox VE
 
 For Proxmox VE 8.4 or 9 on amd64 nodes. Tested on a single node with Proxmox VE
-9.3 and `local-lvm` storage; see [Status](STATUS.md) for the details. 8.4, clusters,
-VLAN tags and other storage types are not tested. `--dry-run` prints every command
-and changes nothing.
+9.3 and `local-lvm` storage; 8.4, clusters and other storage types are not tested,
+see [Status](STATUS.md). `--dry-run` prints every command and changes nothing.
 
 | | VM (`create-vm.sh`, recommended) | LXC (`create-lxc.sh`) |
 | --- | --- | --- |

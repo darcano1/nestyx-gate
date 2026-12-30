@@ -351,6 +351,8 @@ def main() -> None:
         sys.exit(__doc__)
     if any(path.exists() for path in (ETC, VAR, OPT)):
         sys.exit("There already is a gateway on this machine. This test would delete it.")
+    # Not every way into a container sets this, 'pct exec' of Proxmox does not.
+    os.environ["PATH"] = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
     shutil.rmtree(WORK, ignore_errors=True)
     WORK.mkdir(mode=0o755)
     started = time.time()

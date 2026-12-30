@@ -64,7 +64,7 @@ def acting_as(user: str) -> Iterator[None]:
 
 
 def _write(path: Path, data: bytes, mode: int, owner: str | None = None, group: str | None = None) -> None:
-    """Atomic write with final permissions from the start."""
+    """Atomic write with final permissions from the start, on the disk when it returns."""
     temporary = path.with_name(f".{path.name}.{secrets.token_hex(4)}")
     descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(descriptor, "wb") as handle:
@@ -75,6 +75,12 @@ def _write(path: Path, data: bytes, mode: int, owner: str | None = None, group: 
         shutil.chown(temporary, owner or "root", group or "root")
     temporary.chmod(mode)
     temporary.replace(path)
+    # The new name too: the vault may be on another file system and already need this key.
+    directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(directory)
+    finally:
+        os.close(directory)
 
 
 def _running(config: Config, name: str) -> bool:

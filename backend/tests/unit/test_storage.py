@@ -117,6 +117,29 @@ def test_master_key_rotation(ready: Config) -> None:
     assert store.status()["awaiting_rotation"] == 0
 
 
+def test_new_master_key_is_on_the_disk_before_it_is_used(
+    ready: Config, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """File and directory: the vault may be on another file system, which orders nothing."""
+    synced: list[Path] = []
+    before: list[Path] = []
+    fsync, rewrap = os.fsync, LocalVault.rewrap
+
+    def recording_fsync(descriptor: int) -> None:
+        synced.append(Path(f"/proc/self/fd/{descriptor}").readlink())
+        fsync(descriptor)
+
+    def recording_rewrap(self: LocalVault) -> int:
+        before.extend(synced)
+        return rewrap(self)
+
+    monkeypatch.setattr(os, "fsync", recording_fsync)
+    monkeypatch.setattr(LocalVault, "rewrap", recording_rewrap)
+    admin.rotate_key(ready)
+    assert before[-2].name.startswith(".master.key.")
+    assert before[-1] == ready.master_key.parent
+
+
 def test_interrupted_rotation_stays_readable(ready: Config) -> None:
     """The new key is stored next to the old one before anything is re-wrapped."""
     store = vault(ready)

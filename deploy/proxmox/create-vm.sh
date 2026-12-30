@@ -85,6 +85,8 @@ tar -C "\$work" --no-same-owner -xzf "\$work/release.tar.gz"
 rm -rf "\$work"
 # The seed goes away: keep cloud-init from reconfiguring the network later.
 touch /etc/cloud/cloud-init.disabled
+# Whoever sees the next line may switch the VM off.
+sync -f /
 echo nestyx-ok >"\$status"
 EOF
 

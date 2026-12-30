@@ -39,6 +39,7 @@ make_fakes() {
     fake groupadd <<<'touch "$FAKE_T/accounts/group-${@: -1}"'
     fake groupdel <<<'rm -f "$FAKE_T/accounts/group-$1"'
     fake usermod <<<'exit 0'
+    fake sync <<<'exit 0'
     fake systemctl <<'EOF'
 # A release is "broken" when a marker names the version the symlink points to.
 if [[ "$1" == is-active ]]; then echo active; exit 0; fi
@@ -113,6 +114,24 @@ db() { cat "$R/var/lib/nestyx-gate/control/control.db"; }
     [[ "$output" == *"https://gate.example.com:8443"* ]]
     [[ "$output" == *"setup-token"* ]]
     [ "$(grep -c '^systemctl.*openvpn' "$CALLS")" -eq 0 ]
+}
+
+@test "everything is on the disk before it is used and before it is called done" {
+    line() { grep -n "$1" "$CALLS" | "$2" -n1 | cut -d: -f1; }
+    inst 0.1.0 install
+    [ "$status" -eq 0 ]
+    [ "$(line "^sync -f $R/opt/nestyx-gate/releases/0.1.0" head)" -lt "$(line '^gate 0.1.0 init' head)" ]
+    [ "$(line "^sync -f $R/opt/nestyx-gate $R/etc/systemd/system" head)" -lt "$(line '^systemctl restart' head)" ]
+    [ "$(line "^sync -f .*$R/etc/nestyx-gate .*$R/usr/local/bin" tail)" -gt "$(line '^systemctl restart' tail)" ]
+    : >"$CALLS"
+    inst 0.2.0 upgrade
+    [ "$status" -eq 0 ]
+    [ "$(line "^sync -f $R/var/lib/nestyx-gate/upgrade-backups/" head)" -lt "$(line '^gate 0.2.0 migrate' head)" ]
+    [ "$(line "^sync -f $R/opt/nestyx-gate $R/etc/systemd/system" head)" -lt "$(line '^systemctl restart' head)" ]
+    : >"$CALLS"
+    inst 0.2.0 rollback --yes
+    [ "$status" -eq 0 ]
+    [ "$(line "^sync -f $R/var/lib/nestyx-gate\$" head)" -lt "$(line '^systemctl restart' head)" ]
 }
 
 @test "install is idempotent" {

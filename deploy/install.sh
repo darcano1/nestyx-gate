@@ -91,6 +91,10 @@ free_kib() {
     df -Pk "$path" | awk 'NR==2 {print $4}'
 }
 
+# Files stay in memory for a while after they were written. Wait for the disk, so
+# that a power cut cannot leave empty files behind something reported as done.
+to_disk() { sync -f "$@" || warn "Could not confirm that everything is on the disk."; }
+
 # --- preflight ---------------------------------------------------------------
 
 check_os() {
@@ -288,6 +292,7 @@ build_release() { # version
     chmod -R u=rwX,go=rX "$release"
     chmod 0755 "$release/install.sh"
     date +%s%N >"$release/.installed-at"
+    to_disk "$release"
 }
 
 activate() { # version
@@ -303,6 +308,7 @@ install_units() { # version
         cp "$source/$unit" "$UNIT_DIR/$unit"
         chmod 0644 "$UNIT_DIR/$unit"
     done
+    to_disk "$OPT" "$UNIT_DIR"
     systemctl daemon-reload
 }
 
@@ -353,6 +359,7 @@ snapshot() { # from to  -> sets SNAPSHOT
         fi
     done
     printf 'from=%s\nto=%s\nkey=%s\n' "$1" "$2" "$(key_ids | sed -n 1p)" >"$SNAPSHOT/meta"
+    to_disk "$SNAPSHOT"
 }
 
 restore_snapshot() { # dir
@@ -361,6 +368,7 @@ restore_snapshot() { # dir
         rm -f "${VAR:?}/$rel"
         if [[ -f "$1/$rel" ]]; then cp -p "$1/$rel" "$VAR/$rel"; fi
     done
+    to_disk "$VAR"
 }
 
 # --- services and health -----------------------------------------------------
@@ -546,6 +554,7 @@ cmd_install() {
     systemctl start nestyx-gate.target
     health_check || die "The services did not become healthy." \
         "Check the journal output above this run and retry."
+    to_disk "$OPT" "$ETC" "$VAR" "$UNIT_DIR" "$(dirname "$BIN_LINK")"
     UNDO=()
     NEW_RELEASE=""
     # The certificate covers the names given, not necessarily the address.

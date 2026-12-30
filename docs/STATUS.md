@@ -24,7 +24,7 @@ Tests use only the dashboard API and the MCP endpoint, like a user and an agent.
 | Clients | the official MCP Python client over HTTP and through the connector, current and previous protocol revision |
 | Data | migrations, key rotation, encrypted backup and restore, audit chain |
 | Dashboard | Playwright in Chromium, desktop and phone size: first setup to first agent call, approvals, kill switch, servers, VPNs, keys, agents and tokens, policies, workflows, jobs, terminals, audit log, settings, accounts and roles; accessibility rules (axe) on every page in both themes |
-| Installation | `deploy/tests/lifecycle.py` on Debian 13 and Ubuntu 24.04: install, first agent, restart during a job, backup, upgrade with a schema change, two upgrades that fail and are undone, rollback, new master key, new certificate, restore, uninstall, move to a new machine; an agent runs a command over SSH after every step |
+| Installation | `deploy/tests/lifecycle.py` on Debian 13 and Ubuntu 24.04, and by hand in both kinds of Proxmox guest: install, first agent, restart during a job, backup, upgrade with a schema change, two upgrades that fail and are undone, rollback, new master key, new certificate, restore, uninstall, move to a new machine; an agent runs a command over SSH after every step |
 | Installer scripts | `install.sh` and the Proxmox scripts against simulated system commands |
 
 ## Checked by hand
@@ -37,6 +37,13 @@ Tests use only the dashboard API and the MCP endpoint, like a user and an agent.
   terminal, files, directories, diagnostics, and attempts to leave an allowed directory
   through links, junctions, other names of a file and planted programs. For PowerShell
   5.1 as the default shell, the command lines were run in PowerShell, not through `sshd`.
+* Proxmox VE 9.3, one node with `local-lvm`: `create-vm.sh` and `create-lxc.sh` with
+  DHCP and with a static address, a VLAN tag and a DNS server; questions in a terminal;
+  dry run; interruption, refused input and installations that cannot finish, after which
+  the other guests, the disks and the configuration of the node were the same as before.
+  In both guests an agent used servers directly, through WireGuard and through OpenVPN at
+  the same time, and the whole life of an installation passed. The complete lab suite
+  passed inside the unprivileged container.
 * Docker Compose with Docker 26.1 on Debian 13: SSH direct and through WireGuard and
   OpenVPN at the same time, no access to each other's keys, restart, backup and restore.
 
@@ -54,7 +61,8 @@ gateway. 2 vCPU and 2 GB RAM are comfortable for a small team.
 
 ## Not tested
 
-* **Proxmox VE.** No VM or container was created on a real node.
+* **Proxmox VE** 8.4, clusters, and storage other than `local` and `local-lvm`. The drafts
+  in `deploy/community-scripts` have never been run.
 * **arm64** at runtime.
 * **macOS servers** behind the gateway, and Windows versions other than the one above.
 * The GitHub workflows, which first run after publication.
@@ -63,5 +71,6 @@ gateway. 2 vCPU and 2 GB RAM are comfortable for a small team.
 
 ## Reviews
 
-Two security reviews of the code were made with AI assistance during development. Their
+Three security reviews of the code, the last one only of the rules for Windows servers,
+were made with AI assistance during development. Their
 high and medium findings are fixed, with regression tests where a test is possible. There was **no external audit**.
