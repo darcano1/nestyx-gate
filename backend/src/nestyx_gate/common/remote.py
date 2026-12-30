@@ -41,7 +41,17 @@ def quote_words(words: list[str], windows: bool = False) -> str:
             )
         if not windows and _UNSAFE_WORD.search(word):
             raise GateError("invalid_command", "The command contains characters that are not allowed.")
-    return " ".join(words) if windows else shlex.join(words)
+    if not windows:
+        return shlex.join(words)
+    # cmd splits the arguments of its own commands at ',' and '=', PowerShell reads
+    # ',' and '@' as operators.
+    quoted = [f'"{word}"' if re.search("[,=@]", word) else word for word in words]
+    if quoted[0] != words[0] or any(q.endswith('\\"') for q in quoted):
+        raise GateError(
+            "invalid_command",
+            "On Windows servers , = and @ are not allowed in a program name or before a final backslash.",
+        )
+    return " ".join(quoted)
 
 
 def clean_path(value: str) -> str | None:
@@ -191,7 +201,8 @@ DIAGNOSTICS: dict[str, Diagnostic] = {
         {
             "linux": "systemctl status --no-pager --full --lines=20 -- {service}",
             "macos": "launchctl print system/{service}",
-            "windows": "sc query {service}",
+            # In PowerShell "sc" alone means Set-Content.
+            "windows": "sc.exe query {service}",
         },
         {"service": "service"},
     ),

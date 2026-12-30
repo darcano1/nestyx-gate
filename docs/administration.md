@@ -41,8 +41,16 @@ correctly. Write them as instructions to a new colleague, and put no secrets in
 them. Agents do not see the address, the port, the user name or the VPN.
 
 **Windows** servers with OpenSSH support commands, terminals and files. Jobs end
-if the connection drops, and workflows are not available. A working directory needs
-`cmd` (the default of OpenSSH for Windows) or PowerShell 7 as the default shell.
+if the connection drops, and workflows are not available. The default shell of
+OpenSSH may be `cmd` or PowerShell. Three things differ under a policy with allowed
+directories:
+
+* Paths that lead through a symbolic link, junction or mount point below an allowed
+  directory are refused, because OpenSSH for Windows does not tell where they lead.
+  To allow such a place, add its own path to the policy.
+* The gateway asks Windows PowerShell on the server about links. Without it, access
+  to files is refused.
+* Write `sc.exe`, not `sc`, in allowed commands: in PowerShell `sc` writes a file.
 
 ## Network connections
 
@@ -103,6 +111,14 @@ The list is as safe as the programs in it. Do not allow interpreters (`bash`,
 `docker run`, `make`, `sudo`. Symbolic links in `{path}` are followed on the server
 first (this needs SFTP), and the command receives the real path. A link that
 leads out of the allowed directories is refused.
+
+### Allowing uploads
+
+An agent that can write a file which is later executed can do whatever that file
+does. Allow uploads only in directories that hold data. Never include the home
+directory of the account (`.bashrc` and `.ssh` are read at every connection), a
+directory with programs or scripts of an allowed command, or one that a scheduled
+task or service runs from.
 
 ### Approval
 

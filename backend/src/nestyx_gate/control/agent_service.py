@@ -553,6 +553,7 @@ class AgentService:
             "command.execute",
             directory=directory,
             stdin=args.stdin,
+            full=access.mode == "full",
         )
         return await self._run_and_wait(execution_id, COMMAND_WAIT)
 
@@ -575,6 +576,7 @@ class AgentService:
             min(args.timeout_seconds, access.rules.max_job_seconds),
             "job.start",
             directory=directory,
+            full=access.mode == "full",
         )
         return {
             "status": "running",

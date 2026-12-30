@@ -72,7 +72,10 @@ access, and vulnerabilities in the Linux kernel, OpenSSH, OpenVPN or WireGuard.
   large upload the text is its SHA-256 checksum, and any other content is refused.
 * In `restricted` mode, `{path}` arguments and working directories are resolved on
   the server before the check, so a link inside an allowed directory does not lead
-  out of it. If the path cannot be resolved, the command does not run.
+  out of it. If the path cannot be resolved, the command does not run. Windows
+  servers do not resolve links; there, a path through any link is refused.
+* On Windows `cmd` prefers a program in the current directory to the real one. This
+  is switched off outside `full` mode, so an uploaded `whoami.bat` is not run.
 * A transfer link is worth no more than the token that requested it. Revocation,
   expiry, source network, server and policy are checked again when it is used.
 
@@ -166,6 +169,9 @@ access, and vulnerabilities in the Linux kernel, OpenSSH, OpenVPN or WireGuard.
 * The checks on SFTP paths resolve symbolic links before use. A process on the
   remote host racing the check could redirect one access. The remote host is
   already outside the trust boundary.
+* A policy that allows uploads into a home directory or next to programs gives away
+  more than its mode says: such files are executed later. The gateway cannot know which
+  files those are, so the administration guide tells administrators to avoid it.
 * What an agent types into a session is recorded after pattern redaction. A secret
   in an unknown format would be in the audit log.
 * Files downloaded as `base64` or through a transfer link are passed on unchanged.

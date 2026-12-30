@@ -24,7 +24,8 @@ Tests use only the dashboard API and the MCP endpoint, like a user and an agent.
 | Clients | the official MCP Python client over HTTP and through the connector, current and previous protocol revision |
 | Data | migrations, key rotation, encrypted backup and restore, audit chain |
 | Dashboard | Playwright in Chromium, desktop and phone size: first setup to first agent call, approvals, kill switch, servers, VPNs, keys, agents and tokens, policies, workflows, jobs, terminals, audit log, settings, accounts and roles; accessibility rules (axe) on every page in both themes |
-| Installer | `install.sh` and the Proxmox scripts against simulated system commands |
+| Installation | `deploy/tests/lifecycle.py` on Debian 13 and Ubuntu 24.04: install, first agent, restart during a job, backup, upgrade with a schema change, two upgrades that fail and are undone, rollback, new master key, new certificate, restore, uninstall, move to a new machine; an agent runs a command over SSH after every step |
+| Installer scripts | `install.sh` and the Proxmox scripts against simulated system commands |
 
 ## Checked by hand
 
@@ -32,8 +33,12 @@ Tests use only the dashboard API and the MCP endpoint, like a user and an agent.
   [clients.md](clients.md#verified-combinations).
 * The firewall rule for `openvpn` inside an unprivileged user namespace, as in an LXC
   container (Linux 6.18).
-* The way a working directory is passed to a Windows server with OpenSSH and `cmd`.
-  The gateway itself has not been connected to a Windows server.
+* A Windows 11 server with Win32-OpenSSH 10.4 and `cmd`: commands, time limits, jobs,
+  terminal, files, directories, diagnostics, and attempts to leave an allowed directory
+  through links, junctions, other names of a file and planted programs. For PowerShell
+  5.1 as the default shell, the command lines were run in PowerShell, not through `sshd`.
+* Docker Compose with Docker 26.1 on Debian 13: SSH direct and through WireGuard and
+  OpenVPN at the same time, no access to each other's keys, restart, backup and restore.
 
 ## Resources
 
@@ -50,9 +55,9 @@ gateway. 2 vCPU and 2 GB RAM are comfortable for a small team.
 ## Not tested
 
 * **Proxmox VE.** No VM or container was created on a real node.
-* **Docker Compose.**
 * **arm64** at runtime.
-* **Windows and macOS servers** behind the gateway.
+* **macOS servers** behind the gateway, and Windows versions other than the one above.
+* The GitHub workflows, which first run after publication.
 * Firefox, Safari, real phones and screen readers.
 * Long operation: no gateway has run for weeks yet.
 

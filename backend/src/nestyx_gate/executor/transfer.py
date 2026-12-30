@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import contextlib
 import posixpath
 import re
@@ -102,7 +103,15 @@ def _normalise(path: str, windows: bool) -> str:
         path = path.replace("\\", "/")
         if re.match(r"[A-Za-z]:(/|$)", path):
             path = "/" + path
+        # 'name:stream' and 'name::$INDEX_ALLOCATION' are further names of the same thing.
+        if ":" in re.sub(r"^/[A-Za-z]:", "", path):
+            raise GateError("invalid_path", "On Windows a colon may only follow the drive letter.")
     return path
+
+
+def _native(path: str) -> str:
+    """A path from SFTP as Windows programs expect it."""
+    return (path[1:] if re.match(r"/[A-Za-z]:", path) else path).replace("/", "\\")
 
 
 def _inside(path: str, root: str, windows: bool) -> bool:
@@ -112,13 +121,84 @@ def _inside(path: str, root: str, windows: bool) -> bool:
     return path == root or path.startswith(root if root == "/" else root + "/")
 
 
+# A path that is a file with a reparse point but no link type is only stored in a
+# special way, for example deduplicated.
+_LINK_SCRIPT = """\
+$input | ForEach-Object {
+  $answer = 'error'
+  try {
+    $path = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($_))
+    $a = [IO.File]::GetAttributes($path)
+    $answer = 'plain'
+    if ($a -band [IO.FileAttributes]::ReparsePoint) {
+      if (($a -band [IO.FileAttributes]::Directory) -or (Get-Item -LiteralPath $path -Force).LinkType) {
+        $answer = 'link'
+      }
+    }
+  } catch [IO.FileNotFoundException], [IO.DirectoryNotFoundException] { $answer = 'missing' } catch { }
+  [Console]::Out.WriteLine($answer)
+}
+"""
+
+
+class WindowsLinks:
+    """Asks Windows whether a path is a symbolic link, junction or mount point.
+
+    OpenSSH for Windows does not resolve links in ``realpath`` and shows a junction as
+    an ordinary directory. One PowerShell process answers line by line. Paths travel as
+    Base64 on its input, so no shell interprets them, and the full name of the program
+    leaves no choice of another one.
+    """
+
+    COMMAND = (
+        r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -NonInteractive -EncodedCommand "
+        + base64.b64encode(_LINK_SCRIPT.encode("utf-16-le")).decode()
+    )
+
+    def __init__(self, connection: asyncssh.SSHClientConnection) -> None:
+        self._connection = connection
+        self._process: asyncssh.SSHClientProcess[bytes] | None = None
+
+    async def is_link(self, path: str) -> bool:
+        """A missing path is no link. If Windows gives no clear answer, access is refused."""
+        answer = b""
+        with contextlib.suppress(TimeoutError, OSError, EOFError, asyncssh.Error):
+            async with asyncio.timeout(30):
+                if self._process is None:
+                    self._process = await self._connection.create_process(self.COMMAND, encoding=None)
+                self._process.stdin.write(base64.b64encode(_native(path).encode()) + b"\n")
+                answer = (await self._process.stdout.readline()).strip()
+        if answer not in (b"plain", b"missing", b"link"):
+            raise GateError(
+                "links_not_checked",
+                "The server did not say whether the path leads through a link, so access was refused. "
+                "This check needs Windows PowerShell on the server.",
+                502,
+            )
+        return answer == b"link"
+
+    def close(self) -> None:
+        if self._process:
+            self._process.close()
+
+
 class Files:
     """File operations on one server, limited to ``roots`` (None: no limit)."""
 
-    def __init__(self, sftp: asyncssh.SFTPClient, target: Target, roots: list[str] | None) -> None:
+    def __init__(
+        self,
+        sftp: asyncssh.SFTPClient,
+        target: Target,
+        roots: list[str] | None,
+        links: WindowsLinks | None = None,
+    ) -> None:
         self._sftp = sftp
         self._windows = target.platform == "windows"
         self._roots = roots
+        self._links = links
+
+    def _shown(self, path: str) -> str:
+        return sanitize(path[1:] if self._windows and re.match(r"/[A-Za-z]:", path) else path)
 
     async def _real(self, path: str) -> str:
         return str(await self._sftp.realpath(path))
@@ -135,21 +215,36 @@ class Files:
                 raise _not_allowed() from None
             raise
 
-    async def _authorise(self, real: str) -> str:
-        """Compare fully resolved paths, so links cannot lead outside a root."""
+    async def _authorise(self, real: str, followed: str) -> None:
+        """Compare fully resolved paths, so links cannot lead outside a root.
+
+        ``followed`` is the part of the path whose links the server would follow.
+        """
         if self._roots is None:
-            return real
+            return
         for root in self._roots:
             with contextlib.suppress(asyncssh.SFTPError):
-                if _inside(real, await self._real(_normalise(root, self._windows)), self._windows):
-                    return real
+                base = await self._real(_normalise(root, self._windows))
+                if _inside(real, base, self._windows) and not await self._through_link(base, followed):
+                    return
         raise _not_allowed()
+
+    async def _through_link(self, base: str, path: str) -> bool:
+        """Windows leaves links in resolved paths: refuse any below the root."""
+        if not self._windows:
+            return False
+        assert self._links
+        parts = path.rstrip("/").split("/")
+        for end in range(len(base.rstrip("/").split("/")) + 1, len(parts) + 1):
+            if await self._links.is_link("/".join(parts[:end])):
+                return True
+        return False
 
     async def existing(self, path: str) -> str:
         path = _normalise(path, self._windows)
         # realpath may accept missing files, so check existence explicitly.
         real = await self._resolve(path)
-        await self._authorise(real)
+        await self._authorise(real, real)
         await self._sftp.lstat(real)
         return real
 
@@ -160,7 +255,7 @@ class Files:
         if name in ("", ".", ".."):
             raise GateError("invalid_path", "The path must name a file or directory.")
         real_parent = await self._resolve(parent or ".")
-        await self._authorise(posixpath.join(real_parent, name))
+        await self._authorise(posixpath.join(real_parent, name), real_parent)
         await self._sftp.lstat(real_parent)
         return posixpath.join(real_parent, name)
 
@@ -170,7 +265,8 @@ class Files:
             real = await self.existing(path)
         except asyncssh.SFTPNoSuchFile:
             real = await self.new(path)
-        return real[1:] if self._windows and re.match(r"/[A-Za-z]:", real) else real
+        # cmd takes the part after a slash for an option.
+        return _native(real) if self._windows else real
 
     async def _descend(self, root: str, parts: list[str], made: set[str]) -> str:
         """Create directories one by one, never through a link that leads outside ``root``."""
@@ -184,7 +280,8 @@ class Files:
             except asyncssh.SFTPNoSuchFile:
                 await self._sftp.mkdir(path)
             real = await self._real(path)
-            if not _inside(real, await self._real(root), self._windows):
+            leaves = not _inside(real, await self._real(root), self._windows)
+            if leaves or (self._links and await self._links.is_link(path)):
                 raise GateError("path_not_allowed", "A link inside the destination leads outside it.", 403)
             if not stat.S_ISDIR((await self._sftp.lstat(real)).permissions or 0):
                 raise GateError("not_a_directory", "The archive needs a directory where a file exists.", 409)
@@ -219,7 +316,7 @@ class Files:
                 }
             )
         entries.sort(key=lambda e: (e["type"] != "directory", e["name"]))
-        return {"path": sanitize(real), "entries": entries, "truncated": truncated}
+        return {"path": self._shown(real), "entries": entries, "truncated": truncated}
 
     async def read(
         self, path: str, limit: int, offset: int = 0, length: int | None = None
@@ -282,7 +379,7 @@ class Files:
             with contextlib.suppress(Exception):
                 await self._sftp.remove(temporary)
             raise
-        return {"path": sanitize(real), "bytes": size}
+        return {"path": self._shown(real), "bytes": size}
 
     async def _replace(self, source: str, destination: str) -> None:
         try:
@@ -317,7 +414,10 @@ class Files:
                     remote, local = posixpath.join(directory, name), f"{relative}/{name}"
                     mode = entry.attrs.permissions or 0
                     if stat.S_ISDIR(mode):
-                        pending.append((remote, local))
+                        if self._links and await self._links.is_link(remote):
+                            skipped += 1
+                        else:
+                            pending.append((remote, local))
                         continue
                     if not stat.S_ISREG(mode):
                         skipped += 1  # links and devices could point anywhere
@@ -328,7 +428,7 @@ class Files:
                     if total > limit:
                         raise _directory_too_large(limit)
                     await self._pack_file(tar, remote, local, size, mode, entry.attrs.mtime)
-        return {"path": sanitize(root), "files": files, "bytes": total, "skipped_links": skipped}
+        return {"path": self._shown(root), "files": files, "bytes": total, "skipped_links": skipped}
 
     async def _pack_file(
         self, tar: tarfile.TarFile, remote: str, local: str, size: int, mode: int, mtime: float | None
@@ -354,7 +454,7 @@ class Files:
         """Extract an uploaded .tar.gz below ``path``, creating it if needed."""
         root = await self.new(path)
         with contextlib.suppress(asyncssh.SFTPNoSuchFile):
-            if stat.S_ISLNK((await self._sftp.lstat(root)).permissions or 0):
+            if stat.S_ISLNK((await self._sftp.lstat(root)).permissions or 0) or self._windows:
                 root = await self.existing(root)
         try:
             tar = tarfile.open(archive, "r:gz")  # noqa: SIM115 - closed below
@@ -385,7 +485,7 @@ class Files:
                 await unrestricted.write(destination, chunks(), limit, member.mode & 0o755)
                 files += 1
                 total += member.size
-        return {"path": sanitize(root), "files": files, "bytes": total}
+        return {"path": self._shown(root), "files": files, "bytes": total}
 
     @staticmethod
     def _check_archive(tar: tarfile.TarFile, limit: int) -> list[tuple[tarfile.TarInfo, str]]:
@@ -428,7 +528,12 @@ _POSIX, _WINDOWS = _fake_target("linux"), _fake_target("windows")
 async def open_files(pool: SshPool, target: Target, roots: list[str] | None) -> AsyncIterator[Files]:
     try:
         async with pool.use(target) as connection, connection.start_sftp_client() as sftp:
-            yield Files(sftp, target, roots)
+            links = WindowsLinks(connection) if target.platform == "windows" else None
+            try:
+                yield Files(sftp, target, roots, links)
+            finally:
+                if links:
+                    links.close()
     except asyncssh.SFTPError as exc:
         raise _sftp_error(exc) from None
     except asyncssh.ChannelOpenError:

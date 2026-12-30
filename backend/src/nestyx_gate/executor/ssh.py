@@ -326,19 +326,16 @@ class SshPool:
             connection = await self._connect(target)
             stack.push_async_callback(_close, connection)
             connected = time.monotonic()
-            platform = "unknown"
+            version = str(connection.get_extra_info("server_version", ""))
+            platform = "windows" if "for_Windows" in version else "unknown"
             with contextlib.suppress(asyncssh.Error, OSError, TimeoutError):
                 async with asyncio.timeout(10):
-                    name = (await run_limited(connection, "uname -s"))[0].strip()
-                    if name in (b"Linux", b"Darwin"):
-                        platform = {b"Linux": "linux", b"Darwin": "macos"}[name]
-                    elif b"Windows" in (await run_limited(connection, "cmd /c ver"))[0]:
-                        platform = "windows"
-            version = connection.get_extra_info("server_version", "")
+                    name = b"" if platform == "windows" else (await run_limited(connection, "uname -s"))[0]
+                    platform = {b"Linux": "linux", b"Darwin": "macos"}.get(name.strip(), platform)
             return {
                 "ok": True,
                 "latency_ms": round((connected - started) * 1000),
-                "server_version": str(version)[:120],
+                "server_version": version[:120],
                 "platform": platform,
             }
 
@@ -375,6 +372,19 @@ async def run_limited(
             return result
         finally:
             process.close()
+
+
+async def windows_shell(connection: asyncssh.SSHClientConnection) -> str:
+    """What this Windows server passes command lines to: ``cmd`` or ``powershell``."""
+    question = "$PSVersionTable.PSVersion.Major"
+    answer = (await run_limited(connection, f"echo {question}"))[0].strip()
+    if answer == question.encode():
+        return "cmd"
+    if answer.isdigit():
+        return "powershell"
+    raise GateError(
+        "unsupported_shell", "The default shell of OpenSSH on this server must be cmd or PowerShell.", 409
+    )
 
 
 async def _close(connection: asyncssh.SSHClientConnection) -> None:

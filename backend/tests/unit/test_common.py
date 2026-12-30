@@ -14,6 +14,7 @@ from nestyx_gate.common.remote import (
     clean_path,
     match_command,
     path_within,
+    quote_words,
 )
 from nestyx_gate.common.text import MASK, Redactor, redact, redact_patterns, sanitize
 from nestyx_gate.control.workflows import render_workflow
@@ -73,6 +74,17 @@ def test_windows_words() -> None:
     for command in ("sc query a&b", "sc query %PATH%", "sc query a^b", 'sc query "a b"'):
         with pytest.raises(GateError):
             match_command(command, [command], [], windows=True)
+    # In PowerShell 'sc' is Set-Content, and a diagnostic must not write.
+    assert build_diagnostic("service_status", {"service": "web"}, "windows", []) == "sc.exe query web"
+    # 'type D:/open/x,/closed/secret.txt' would be two files for cmd.
+    command = "type D:/open/x,/closed/secret.txt"
+    assert (
+        match_command(command, ["type {path}"], ["D:/open"], windows=True)
+        == 'type "D:/open/x,/closed/secret.txt"'
+    )
+    for words in (["a,b", "c"], ["type", "D:\\a,b\\"]):
+        with pytest.raises(GateError):
+            quote_words(words, windows=True)
 
 
 @pytest.mark.parametrize(

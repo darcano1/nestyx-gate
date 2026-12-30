@@ -19,8 +19,8 @@ from nestyx_gate.control import schemas
 from nestyx_gate.control.api import accounts
 from nestyx_gate.control.db import Database, migrate
 from nestyx_gate.control.security import Throttle
-from nestyx_gate.executor.execution import _KILL, _LAUNCH, Engine, wrap_command
-from nestyx_gate.executor.ssh import Target, run_limited
+from nestyx_gate.executor.execution import _KILL, _LAUNCH, Engine, wrap_windows
+from nestyx_gate.executor.ssh import run_limited
 from nestyx_gate.netd.egress import ruleset
 
 JOB = "job_0123456789abcdef"
@@ -136,16 +136,27 @@ def test_cancel_overtakes_start(tmp_path: Path) -> None:
     assert caught.value.code == "cancelled"
 
 
-def windows() -> Target:
-    return Target("srv", "192.0.2.1", 22, "x", "key", "", (), "windows", False, None)
-
-
-def test_windows_directory_cannot_add_commands() -> None:
-    assert wrap_command(windows(), "dir", r"D:\Web Sites\app-1") == r'pushd "D:\Web Sites\app-1" && dir'
+@pytest.mark.parametrize("shell", ["cmd", "powershell"])
+def test_windows_directory_cannot_add_commands(shell: str) -> None:
     for name in ('C:\\a" & calc & "', "C:\\%TEMP%", "C:\\$(calc)", "C:\\a`b", "C:\\a\u201d; calc", "C:\\a|b"):
         with pytest.raises(GateError) as caught:
-            wrap_command(windows(), "dir", name)
+            wrap_windows(shell, "dir", name, True)
         assert caught.value.code == "invalid_path"
+
+
+def test_windows_command_lines() -> None:
+    folder = r"D:\Web Sites\it's"
+    assert wrap_windows("cmd", "a & b", None, True) == "a & b"
+    # Nothing runs elsewhere if the directory is missing, not even 'b'.
+    assert wrap_windows("cmd", "a & b", folder, True) == rf'pushd "{folder}" || exit 1& a & b'
+    assert wrap_windows("powershell", "a; b", folder, True) == (
+        r"Set-Location -LiteralPath 'D:\Web Sites\it''s' -ErrorAction Stop; a; b"
+    )
+    # Without a full shell an uploaded whoami.bat must not replace whoami.
+    guard = 'set "NoDefaultCurrentDirectoryInExePath=1"'
+    assert wrap_windows("cmd", "whoami", None, False) == f"{guard}& whoami"
+    assert wrap_windows("cmd", "whoami", folder, False) == rf'{guard}& pushd "{folder}" || exit 1& whoami'
+    assert wrap_windows("powershell", "whoami", None, False) == "whoami"
 
 
 # -- the firewall for openvpn -------------------------------------------------------

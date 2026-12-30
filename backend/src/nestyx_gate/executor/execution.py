@@ -12,12 +12,13 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+from weakref import WeakKeyDictionary
 
 import asyncssh
 
 from ..common.errors import GateError, not_found
 from ..common.text import Redactor
-from .ssh import SshPool, Target, run_limited
+from .ssh import SshPool, Target, run_limited, windows_shell
 from .tunnels import ENDING, kill_switch
 
 log = logging.getLogger("nestyx_gate.execution")
@@ -114,6 +115,8 @@ class Execution:
         self.command = str(params.get("command", ""))
         self.directory: str | None = params.get("directory")
         self.stdin: str | None = params.get("stdin")
+        #: The agent has a real shell on this server anyway.
+        self.full = bool(params.get("full"))
         self.timeout = float(params.get("timeout", 120))
         self.idle_timeout = float(params.get("idle_timeout", 900))
         self.size = (int(params.get("columns", 160)), int(params.get("rows", 48)))
@@ -175,19 +178,30 @@ class Execution:
 _WINDOWS_PATH = re.compile(r"[\w .:\\/()+,=@#~'-]+")
 
 
-def wrap_command(target: Target, command: str, directory: str | None) -> str:
-    """The command line sent to the server's own shell."""
-    if target.platform == "windows":
+def wrap_windows(shell: str, command: str, directory: str | None, full: bool) -> str:
+    """The command line for cmd or PowerShell. Without the directory nothing of it runs."""
+    if directory and not _WINDOWS_PATH.fullmatch(directory):
+        raise GateError(
+            "invalid_path", "The working directory contains characters that a Windows shell interprets."
+        )
+    if shell == "powershell":
         if not directory:
             return command
-        # cmd and PowerShell quote differently, so nothing either of them interprets
-        # may be in the name. 'pushd' also changes the drive; cmd's 'cd' does not.
-        # Windows PowerShell 5 does not know '&&': it reports that and runs nothing.
-        if not _WINDOWS_PATH.fullmatch(directory):
-            raise GateError(
-                "invalid_path", "The working directory contains characters that a Windows shell interprets."
-            )
-        return f'pushd "{directory}" && {command}'
+        quoted = directory.replace("'", "''")
+        return f"Set-Location -LiteralPath '{quoted}' -ErrorAction Stop; {command}"
+    steps = []
+    if not full:
+        # cmd prefers a program in the current directory to the real one, and the
+        # agent may be allowed to upload there.
+        steps.append('set "NoDefaultCurrentDirectoryInExePath=1"')
+    if directory:
+        # 'pushd' also changes the drive; 'cd' does not.
+        steps.append(f'pushd "{directory}" || exit 1')
+    return "& ".join([*steps, command])
+
+
+def wrap_command(target: Target, command: str, directory: str | None) -> str:
+    """The command line for the shell of a Linux or macOS account."""
     script = f"cd -- {shlex.quote(directory)} || exit 1\n{command}" if directory else command
     if target.login_shell:
         return f'exec "$SHELL" -lc {shlex.quote(script)}'
@@ -295,6 +309,7 @@ class Engine:
         self._janitor: asyncio.Task[None] | None = None
         #: Cancelled by control, perhaps before the start request arrived.
         self._cancelled: dict[str, float] = {}
+        self._shells: WeakKeyDictionary[asyncssh.SSHClientConnection, str] = WeakKeyDictionary()
         self.frozen = True
 
     async def start(self) -> None:
@@ -389,6 +404,8 @@ class Engine:
     async def _attached(self, item: Execution, limit: float, **options: Any) -> tuple[str, str | None]:
         """Run a process whose life is tied to its channel."""
         async with self._pool.use(item.target) as connection:
+            if item.stop.is_set():
+                return "cancelled", item.stop_reason
             process = await connection.create_process(encoding=None, **options)
             item.process = process
             item.connected = True
@@ -455,8 +472,20 @@ class Engine:
                 return
 
     async def _command(self, item: Execution, _: bool) -> tuple[str, str | None]:
-        command = wrap_command(item.target, item.command, item.directory)
+        if item.target.platform == "windows":
+            command = await self._windows_command(item)
+        else:
+            command = wrap_command(item.target, item.command, item.directory)
         return await self._attached(item, item.timeout, command=command)
+
+    async def _windows_command(self, item: Execution) -> str:
+        if item.full and not item.directory:
+            return item.command
+        async with self._pool.use(item.target) as connection:
+            shell = self._shells.get(connection)
+            if shell is None:
+                shell = self._shells[connection] = await windows_shell(connection)
+        return wrap_windows(shell, item.command, item.directory, item.full)
 
     async def _attached_job(self, item: Execution, resume: bool) -> tuple[str, str | None]:
         if resume:
