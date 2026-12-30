@@ -75,6 +75,32 @@ def test_windows_words() -> None:
             match_command(command, [command], [], windows=True)
 
 
+@pytest.mark.parametrize(
+    "template",
+    [
+        "uptime; id",
+        "a | b",
+        "a && b",
+        "echo $HOME",
+        'echo "$HOME"',
+        "echo `id`",
+        "ls *.log",
+        "cat ~/x",
+        "a > b",
+    ],
+)
+def test_templates_with_shell_syntax_are_refused(template: str) -> None:
+    """They would be plain text, which is safe but surely not what was meant."""
+    with pytest.raises(GateError, match="without a shell"):
+        check_template(template)
+
+
+def test_templates_may_quote_special_characters() -> None:
+    assert check_template("""grep "don't" 'a;b*' {start|stop} "x > y" {path}""") == [
+        "grep", "don't", "a;b*", "{start|stop}", "x > y", "{path}",
+    ]  # fmt: skip
+
+
 @pytest.mark.parametrize("template", ["", "{word} x", "ls {anything}", "ls 'x", "ls {a|}", "echo a\\\\b"])
 def test_bad_templates(template: str) -> None:
     with pytest.raises(GateError):

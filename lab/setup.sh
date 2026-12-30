@@ -14,4 +14,10 @@ apt-get install -qy --no-install-recommends \
     python3-venv openssh-server wireguard-tools openvpn nftables iproute2 git
 [[ -x "$venv/bin/python" ]] || python3 -m venv "$venv"
 "$venv/bin/pip" install -q --disable-pip-version-check -e "$repo/backend[dev]"
+# The services run under their own users and load the code from the repository.
+directory="$repo"
+while [[ "$directory" != / ]]; do
+    chmod o+x "$directory"
+    directory="$(dirname "$directory")"
+done
 echo "ready: sudo $venv/bin/python $repo/lab/lab.py up --seed"

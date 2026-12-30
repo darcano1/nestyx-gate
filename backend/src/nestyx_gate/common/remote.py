@@ -24,6 +24,9 @@ _UNSAFE_WORD = re.compile(r"[\\!\x00-\x1f\x7f]|[^\x00-\x7e]")
 _WINDOWS_WORD = re.compile(r"[A-Za-z0-9._:/\\=@+,-]+")
 _WORD = re.compile(r"[A-Za-z0-9][A-Za-z0-9._@:/+-]{0,199}")
 _INT = re.compile(r"\d{1,9}")
+#: Shell syntax outside quotes, once placeholders are taken out.
+_SHELL_SYNTAX = re.compile(r"[;|&<>()$`*?~#]")
+_QUOTED = re.compile(r"""'[^']*'|"[^"$`]*"|\{[^{}\s]*\}""")
 _CHOICE = re.compile(r"[A-Za-z0-9._@:/+-]+(?:\|[A-Za-z0-9._@:/+-]+)+")
 
 
@@ -84,6 +87,14 @@ def check_template(template: str) -> list[str]:
         raise GateError("invalid_template", "A command template must not be empty.")
     if "{" in words[0]:
         raise GateError("invalid_template", "The program name cannot be a placeholder.")
+    # It would be harmless, but never do what the administrator expects.
+    syntax = _SHELL_SYNTAX.search(_QUOTED.sub("", template))
+    if syntax:
+        raise GateError(
+            "invalid_template",
+            f"'{syntax[0]}' has no effect here, because commands run without a shell. Write one program per "
+            "line. To pass the character to the program, put the argument in single quotes.",
+        )
     for word in words:
         holder = re.fullmatch(r"\{(.*)\}", word)
         if holder and holder[1] not in ("int", "word", "path") and not _CHOICE.fullmatch(holder[1]):

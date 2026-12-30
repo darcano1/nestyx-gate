@@ -504,6 +504,27 @@ def seed(lab: Lab) -> dict[str, Any]:
     return result
 
 
+def describe(content: dict[str, Any] | None, setup_token: str | None) -> None:
+    """Everything a browser test needs to know about this lab. All of it is synthetic."""
+    client = ROOT / "client"
+    data = {
+        "dashboard": f"https://localhost:{CONTROL_PORT}",
+        "mcp": f"https://localhost:{MCP_PORT}",
+        "admin": {"username": ADMIN[0], "password": ADMIN[1]},
+        "setup_token": setup_token,
+        "tokens": content["tokens"] if content else {},
+        "network": NET,
+        "home": str(ROOT / "home"),
+        "users": SITES,
+        "server_password": SERVER_PASSWORD,
+        "vpn_login": {"username": "labuser", "password": 'lab "vpn\\ pass', "key_passphrase": "lab-key-passphrase"},
+        "files": {name: (client / name).read_text() for name in ("site-a.conf", "site-b.ovpn", "id_ed25519")},
+    }
+    path = ROOT / "lab.json"
+    path.write_text(json.dumps(data, indent=2))
+    path.chmod(0o644)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Nestyx Gate integration lab")
     parser.add_argument("action", choices=("up", "down"))
@@ -520,9 +541,13 @@ def main() -> None:
         lab.up()
         print(f"lab is up: https://localhost:{CONTROL_PORT} (dashboard), https://localhost:{MCP_PORT}/mcp (MCP)", flush=True)
         if args.seed:
-            print(json.dumps(seed(lab), indent=2), flush=True)
+            content = seed(lab)
+            print(json.dumps(content, indent=2), flush=True)
+            describe(content, None)
         else:
-            print(lab.cli("setup-token"), flush=True)
+            printed = lab.cli("setup-token")
+            print(printed, flush=True)
+            describe(None, printed.split("setup token:")[1].split()[0])
         signal.pause()
     except KeyboardInterrupt:
         pass
