@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import dataclasses
 import datetime
 import getpass
 import io
@@ -200,9 +201,7 @@ def init(config: Config, hosts: list[str]) -> None:
         )
         _write(settings, text.encode(), 0o644)
         print(f"created {settings}")
-        from .common.config import load
-
-        config = load(settings)
+        config = dataclasses.replace(config, public_hosts=tuple(names))
     root = os.geteuid() == 0
     config.state_dir.mkdir(mode=0o755, parents=True, exist_ok=True)
     for role, path in (("control", config.control_db.parent), ("executor", config.vault_db.parent)):
