@@ -78,10 +78,9 @@ async def login(
 ) -> s.Me:
     ip = client_ip(request, gate.config.trusted_proxies)
     keys = (f"ip:{ip}", f"user:{body.username.lower()}")
-    throttle.check(*keys)
+    throttle.attempt(*keys)
     user = gate.db.one("SELECT * FROM users WHERE username=? AND disabled=0", body.username)
     if not await verify_password(user["password_hash"] if user else None, body.password) or user is None:
-        throttle.fail(*keys)
         gate.audit.record(Actor("user", None, body.username[:40], ip), "auth.login", "denied")
         raise GateError("invalid_login", "The user name or password is wrong.", 401)
     throttle.clear(*keys)
@@ -114,9 +113,8 @@ async def me(session: Viewer) -> s.Me:
 
 async def _check_own_password(session: Viewer, throttle: Throttle, password: str) -> None:
     key = f"confirm:{session.user['id']}"
-    throttle.check(key)
+    throttle.attempt(key)
     if not await verify_password(session.user["password_hash"], password):
-        throttle.fail(key)
         raise GateError("wrong_password", "The password is wrong.", 403)
     throttle.clear(key)
 

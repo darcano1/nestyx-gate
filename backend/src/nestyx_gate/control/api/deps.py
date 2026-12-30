@@ -90,18 +90,26 @@ def create_session(gate: Gate, response: Response, user_id: str, ip: str, user_a
     return csrf
 
 
+def active_session(gate: Gate, id_hash: str) -> tuple[Row, Row] | None:
+    """Session and user, unless expired, signed out or disabled."""
+    row = gate.db.one("SELECT * FROM web_sessions WHERE id_hash=?", id_hash)
+    now = time.time()
+    if row is None or now - row["created_at"] > SESSION_MAX or now - row["last_seen_at"] > SESSION_IDLE:
+        return None
+    user = gate.db.one("SELECT * FROM users WHERE id=? AND disabled=0", row["user_id"])
+    return (row, user) if user else None
+
+
 def current_session(request: Request, gate: GateDep) -> Session:
     unauthenticated = GateError("not_authenticated", "Sign in to continue.", 401)
     token = request.cookies.get(COOKIE)
     if not token:
         raise unauthenticated
-    row = gate.db.one("SELECT * FROM web_sessions WHERE id_hash=?", digest(token))
+    found = active_session(gate, digest(token))
+    if found is None:
+        raise unauthenticated
+    row, user = found
     now = time.time()
-    if row is None or now - row["created_at"] > SESSION_MAX or now - row["last_seen_at"] > SESSION_IDLE:
-        raise unauthenticated
-    user = gate.db.one("SELECT * FROM users WHERE id=? AND disabled=0", row["user_id"])
-    if user is None:
-        raise unauthenticated
     if request.method not in ("GET", "HEAD") and not same(
         request.headers.get("x-csrf-token", ""), row["csrf"]
     ):

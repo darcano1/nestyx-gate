@@ -39,6 +39,12 @@ def _not_allowed() -> GateError:
     )
 
 
+def _directory_too_large(limit: int) -> GateError:
+    return GateError(
+        "directory_too_large", f"The directory exceeds {limit} bytes or {MAX_ARCHIVE_FILES} entries.", 413
+    )
+
+
 def _sftp_error(exc: asyncssh.SFTPError) -> GateError:
     if isinstance(exc, asyncssh.SFTPNoSuchFile | asyncssh.SFTPNoSuchPath):
         return GateError("path_not_found", "The path does not exist on the server.", 404)
@@ -80,6 +86,13 @@ async def _windows(source: AsyncIterator[bytes]) -> AsyncIterator[bytes]:
             buffer.clear()
     if buffer:
         yield bytes(buffer)
+
+
+def _component(name: str) -> str:
+    """A name reported by the server must be one path component, not a path."""
+    if "/" in name or "\\" in name or "\x00" in name:
+        raise GateError("unsafe_remote_name", "The server reported an unsafe file name.", 502)
+    return name
 
 
 def _normalise(path: str, windows: bool) -> str:
@@ -150,6 +163,33 @@ class Files:
         await self._authorise(posixpath.join(real_parent, name))
         await self._sftp.lstat(real_parent)
         return posixpath.join(real_parent, name)
+
+    async def resolve(self, path: str) -> str:
+        """Follow links on the server and check where they lead. The file itself may be missing."""
+        try:
+            real = await self.existing(path)
+        except asyncssh.SFTPNoSuchFile:
+            real = await self.new(path)
+        return real[1:] if self._windows and re.match(r"/[A-Za-z]:", real) else real
+
+    async def _descend(self, root: str, parts: list[str], made: set[str]) -> str:
+        """Create directories one by one, never through a link that leads outside ``root``."""
+        path = root
+        for part in parts:
+            path = posixpath.join(path, part)
+            if path in made:
+                continue
+            try:
+                await self._sftp.lstat(path)
+            except asyncssh.SFTPNoSuchFile:
+                await self._sftp.mkdir(path)
+            real = await self._real(path)
+            if not _inside(real, await self._real(root), self._windows):
+                raise GateError("path_not_allowed", "A link inside the destination leads outside it.", 403)
+            if not stat.S_ISDIR((await self._sftp.lstat(real)).permissions or 0):
+                raise GateError("not_a_directory", "The archive needs a directory where a file exists.", 409)
+            made.add(path)
+        return path
 
     async def listing(self, path: str) -> Json:
         real = await self.existing(path)
@@ -257,7 +297,7 @@ class Files:
         root = await self.existing(path)
         if not stat.S_ISDIR((await self._sftp.lstat(root)).permissions or 0):
             raise GateError("not_a_directory", "The path is not a directory.")
-        total = count = skipped = 0
+        total = count = files = skipped = 0
         base = posixpath.basename(root) or "root"
         with tarfile.open(archive, "w:gz", compresslevel=5) as tar:
             pending = [(root, base)]
@@ -270,6 +310,10 @@ class Files:
                     name = str(entry.filename)
                     if name in (".", ".."):
                         continue
+                    count += 1
+                    if count > MAX_ARCHIVE_FILES:
+                        raise _directory_too_large(limit)
+                    _component(name)
                     remote, local = posixpath.join(directory, name), f"{relative}/{name}"
                     mode = entry.attrs.permissions or 0
                     if stat.S_ISDIR(mode):
@@ -278,17 +322,13 @@ class Files:
                     if not stat.S_ISREG(mode):
                         skipped += 1  # links and devices could point anywhere
                         continue
-                    count += 1
+                    files += 1
                     size = entry.attrs.size or 0
                     total += size
-                    if total > limit or count > MAX_ARCHIVE_FILES:
-                        raise GateError(
-                            "directory_too_large",
-                            f"The directory exceeds {limit} bytes or {MAX_ARCHIVE_FILES} files.",
-                            413,
-                        )
+                    if total > limit:
+                        raise _directory_too_large(limit)
                     await self._pack_file(tar, remote, local, size, mode, entry.attrs.mtime)
-        return {"path": sanitize(root), "files": count, "bytes": total, "skipped_links": skipped}
+        return {"path": sanitize(root), "files": files, "bytes": total, "skipped_links": skipped}
 
     async def _pack_file(
         self, tar: tarfile.TarFile, remote: str, local: str, size: int, mode: int, mtime: float | None
@@ -322,22 +362,18 @@ class Files:
             raise GateError("invalid_archive", "The upload is not a .tar.gz archive.") from None
         with tar:
             members = await asyncio.to_thread(self._check_archive, tar, limit)
-            await self._sftp.makedirs(root, exist_ok=True)
+            try:
+                await self._sftp.lstat(root)
+            except asyncssh.SFTPNoSuchFile:
+                await self._sftp.mkdir(root)
             made: set[str] = {root}
             files = total = 0
             for member, relative in members:
-                destination = posixpath.join(root, relative)
-                parent = destination if member.isdir() else posixpath.dirname(destination)
-                if parent not in made:
-                    await self._sftp.makedirs(parent, exist_ok=True)
-                    # An existing link below the root must not lead outside it.
-                    if not _inside(await self._real(parent), await self._real(root), self._windows):
-                        raise GateError(
-                            "path_not_allowed", "A link inside the destination leads outside it.", 403
-                        )
-                    made.add(parent)
+                parts = relative.split("/")
+                parent = await self._descend(root, parts if member.isdir() else parts[:-1], made)
                 if member.isdir():
                     continue
+                destination = posixpath.join(parent, parts[-1])
                 source = tar.extractfile(member)
                 assert source is not None
 

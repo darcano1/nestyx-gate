@@ -277,6 +277,7 @@ async def update_policy(policy_id: str, body: PolicyInput, gate: GateDep, sessio
         previous_mode=old["mode"],
         rules=body.rules.model_dump(),
     )
+    await gate.enforce_access()
     return _policy(gate.db, _one(gate.db, "policies", policy_id, "policy"))
 
 
@@ -351,6 +352,7 @@ async def create_grant(body: s.GrantIn, gate: GateDep, session: Admin) -> s.Gran
             server=scope["alias"] if scope else None,
             group=group["name"] if group else None,
         )
+    await gate.enforce_access()  # the new grant may replace a wider one
     found = db.one(_GRANTS + "WHERE g.id=?", row["id"])
     assert found
     return _grant(found)
@@ -361,13 +363,7 @@ async def delete_grant(grant_id: str, gate: GateDep, session: Admin) -> s.Ok:
     row = _one(gate.db, "grants", grant_id, "assignment")
     name = gate.db.value("SELECT name FROM agents WHERE id=?", row["agent_id"])
     gate.db.run("DELETE FROM grants WHERE id=?", grant_id)
-    # Stop work on servers the agent can no longer use.
-    active = gate.db.all(
-        "SELECT id, server_id FROM executions WHERE agent_id=? AND state='running'", row["agent_id"]
-    )
-    lost = [r["id"] for r in active if gate.policy.effective(row["agent_id"], r["server_id"]) is None]
-    if lost:
-        await gate.terminate("access_revoked", ids=lost)
+    lost = await gate.enforce_access()
     gate.audit.record(session.actor, "grant.delete", target=("agent", row["agent_id"], name), stopped=lost)
     return s.Ok()
 

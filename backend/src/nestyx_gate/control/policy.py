@@ -88,14 +88,16 @@ class Access:
     def needs_approval(self, operation: Operation) -> bool:
         return operation in self.rules.require_approval
 
-    def require(self, operation: Operation) -> None:
-        allowed = {
+    def allows(self, operation: Operation) -> bool:
+        return {
             "command": self.mode in ("restricted", "full"),
             "workflow": self.mode in ("workflows", "full"),
             "session": self.mode == "full",
             "upload": self.mode == "full" or self.rules.allow_upload,
         }[operation]
-        if not allowed:
+
+    def require(self, operation: Operation) -> None:
+        if not self.allows(operation):
             hint = {
                 "command": "Use run_diagnostic, or execute_workflow if workflows are available.",
                 "workflow": "Ask an administrator for a policy that includes deployment workflows.",

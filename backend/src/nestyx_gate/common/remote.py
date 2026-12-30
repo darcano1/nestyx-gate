@@ -98,6 +98,16 @@ def check_template(template: str) -> list[str]:
 
 def match_command(command: str, templates: list[str], roots: list[str], windows: bool = False) -> str:
     """Return the safe command line, or raise if no template matches."""
+    return quote_words(match_words(command, templates, roots, windows)[0], windows)
+
+
+def match_words(
+    command: str, templates: list[str], roots: list[str], windows: bool = False
+) -> tuple[list[str], list[int]]:
+    """The words of an allowed command and the positions of ``{path}`` arguments.
+
+    Paths are compared as text here. The caller has to resolve links on the server.
+    """
     try:
         words = shlex.split(command.replace("\\", "\\\\") if windows else command)
     except ValueError:
@@ -111,7 +121,8 @@ def match_command(command: str, templates: list[str], roots: list[str], windows:
             if not (_placeholder(holder[1], word, roots) if holder else expected == word):
                 break
         else:
-            return quote_words(words, windows)
+            quote_words(words, windows)
+            return words, [i for i, expected in enumerate(pattern) if expected == "{path}"]
     raise GateError(
         "command_not_allowed",
         "The access policy does not allow this command. describe_server lists the allowed commands.",

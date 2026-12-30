@@ -5,6 +5,8 @@ from __future__ import annotations
 import os
 import pwd
 import sqlite3
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -201,6 +203,34 @@ def test_backup_and_restore(ready: Config, tmp_path: Path) -> None:
     assert database.setting("marker") == "before"
     database.close()
     assert vault(ready).open(secret_id, "ssh_password") == SECRET
+
+
+def test_failed_restore_keeps_changes_that_only_the_wal_has(
+    ready: Config, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    vault(ready).close()
+    phrase = tmp_path / "phrase"
+    phrase.write_text("a long enough passphrase\n")
+    file = tmp_path / "gate.backup"
+    admin.create_backup(ready, file, phrase)
+    # A process that dies leaves its last changes in the -wal file.
+    script = (
+        "import os, sys; from pathlib import Path; from nestyx_gate.control.db import Database;"
+        "Database(Path(sys.argv[1])).set_setting('marker', 'latest'); os._exit(0)"
+    )
+    subprocess.run([sys.executable, "-c", script, str(ready.control_db)], check=True)
+    assert ready.control_db.with_name("control.db-wal").stat().st_size
+
+    def broken(_: Path) -> None:
+        raise RuntimeError("synthetic failure")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(control_db, "migrate", broken)
+        with pytest.raises(RuntimeError, match="synthetic"):
+            admin.restore_backup(ready, file, phrase, keep_config=False)
+    database = Database(ready.control_db)
+    assert database.setting("marker") == "latest"
+    database.close()
 
 
 def test_restore_refuses_and_changes_nothing(ready: Config, tmp_path: Path) -> None:

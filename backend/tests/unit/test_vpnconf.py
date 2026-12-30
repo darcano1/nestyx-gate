@@ -6,6 +6,11 @@ import base64
 import copy
 import datetime
 import os
+import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -17,6 +22,7 @@ from cryptography.x509.oid import NameOID
 
 from nestyx_gate.executor.vpnconf import _tokens, parse
 from nestyx_gate.netd import validate
+from nestyx_gate.netd.tunnels import OpenVPNTunnel
 from nestyx_gate.netd.validate import NetdError
 
 
@@ -283,6 +289,22 @@ def test_netd_rejects_injected_openvpn_values(path: str, value: Any) -> None:
 def test_netd_rejects_injected_wireguard_values(name: str, value: Any) -> None:
     with pytest.raises(NetdError):
         validate.wireguard({**wireguard_params(), name: value})
+
+
+def test_management_socket_accepts_only_the_started_process(tmp_path: Path) -> None:
+    """All tunnels run under one user, so the user id is not enough."""
+    path = tmp_path / "m.sock"
+    connect = "import socket, sys; s = socket.socket(socket.AF_UNIX); s.connect(sys.argv[1]); s.recv(1)"
+    with socket.socket(socket.AF_UNIX) as listener, socket.socket(socket.AF_UNIX) as own:
+        listener.bind(str(path))
+        listener.listen(4)
+        stranger = subprocess.Popen([sys.executable, "-c", connect, str(path)])
+        time.sleep(0.5)
+        own.connect(str(path))
+        with OpenVPNTunnel._accept(listener, os.getpid()) as accepted:
+            accepted.sendall(b"x")
+            assert own.recv(1) == b"x"
+        assert stranger.wait(5) == 0
 
 
 @pytest.mark.parametrize("value", ["", "vpn_", "../../etc", "vpn_12345678\n", "VPN_12345678", None, 5])

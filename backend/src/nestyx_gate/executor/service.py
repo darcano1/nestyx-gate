@@ -23,7 +23,7 @@ from ..common.ipc import CHUNK, Call, Server
 from . import vpnconf
 from .execution import Engine
 from .ssh import SshPool, Target, fingerprint, load_private_key
-from .transfer import open_files
+from .transfer import Files, open_files
 from .tunnels import NetdClient, TunnelManager, VpnRef, kill_switch
 from .vault import Keyring, LocalVault
 
@@ -42,6 +42,7 @@ class Executor:
         for leftover in self._spool.glob("tmp-*"):
             leftover.unlink()
         self.engine = Engine(self.pool, self._spool, self.emit)
+        self._file_tasks: set[asyncio.Task[Any]] = set()
         self.server = Server(config.socket("executor"), allowed_uids)
         self._register()
 
@@ -65,8 +66,12 @@ class Executor:
         self.engine.frozen = self.tunnels.frozen = frozen
 
     async def _halt(self) -> None:
-        self._freeze(True)
+        """Stop everything. Nothing new starts, but detached jobs may still be reached to end them."""
+        self.engine.frozen = True
+        for task in list(self._file_tasks):
+            task.cancel()
         await self.engine.cancel(self.engine.select(), "kill_switch")
+        self._freeze(True)
         await self.pool.close()
         await self.tunnels.close_all()
 
@@ -92,14 +97,14 @@ class Executor:
         @method("sync")
         async def sync(call: Call) -> Json:
             """Control announces its state after either side restarted."""
-            if call.params["frozen"]:
-                await self._halt()
-            else:
-                self._freeze(False)
-            await tunnels.sync([VpnRef.from_json(v) for v in call.params["vpns"]])
-            for job in call.params["jobs"]:
+            frozen, jobs = bool(call.params["frozen"]), call.params["jobs"]
+            self._freeze(frozen and not jobs)
+            for job in jobs:
                 with contextlib.suppress(GateError):
                     engine.launch(job, resume=True)
+            if frozen:
+                await self._halt()
+            await tunnels.sync([VpnRef.from_json(v) for v in call.params["vpns"]])
             return {"executions": engine.views(), "vpns": tunnels.views()}
 
         @method("events")
@@ -145,7 +150,11 @@ class Executor:
                 return {"secret_id": vault.put("ssh_key", payload, info), "public": info}
             if p["kind"] == "ssh_password":
                 target = Target.from_json({**p["target"], "auth": {"kind": "password", "secret_id": ""}})
-                payload = {"password": str(p["password"]), "binding": target.binding}
+                payload = {
+                    "password": str(p["password"]),
+                    "binding": target.binding,
+                    "host_keys": list(target.host_keys),
+                }
                 return {"secret_id": vault.put("ssh_password", payload, {}), "public": {}}
             raise GateError("invalid_kind", "Unknown credential kind.")
 
@@ -277,10 +286,24 @@ class Executor:
 
         # -- files -------------------------------------------------------------
 
-        def files(p: Json) -> Any:
+        @contextlib.asynccontextmanager
+        async def files(p: Json) -> AsyncIterator[Files]:
             if engine.frozen:
                 raise kill_switch()
-            return open_files(pool, Target.from_json(p["target"]), p.get("roots"))
+            task = asyncio.current_task()
+            assert task
+            self._file_tasks.add(task)
+            try:
+                async with open_files(pool, Target.from_json(p["target"]), p.get("roots")) as remote:
+                    yield remote
+            finally:
+                self._file_tasks.discard(task)
+
+        @method("files.resolve")
+        async def files_resolve(call: Call) -> Json:
+            """Real paths of what a restricted command may touch, or an error."""
+            async with files(call.params) as remote:
+                return {"paths": [await remote.resolve(str(p)) for p in call.params["paths"]]}
 
         @method("files.list")
         async def files_list(call: Call) -> Json:

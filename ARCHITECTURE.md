@@ -46,8 +46,9 @@ The executor IPC has `secret.put`, `secret.generate_key`, `secret.delete` and
 `secret.describe`. There is no `get`. A fully compromised web backend can use
 servers that are already configured (it is the policy authority), but it cannot
 read out a private key or a VPN configuration. SSH passwords are additionally
-bound inside the ciphertext to the `user@host:port` they were entered for, so a
-compromised backend cannot replay one against a host of its choosing.
+bound inside the ciphertext to the user, host, port, VPN and host keys they were
+entered for, so a compromised backend cannot replay one against a host of its
+choosing.
 
 ### Why netd is standard library only
 
@@ -116,7 +117,8 @@ backoff.
 3. The policy engine finds the single effective grant for *agent × server*.
    No grant means the server does not exist as far as the agent can tell.
 4. The mode decides what the request may be (below). Approval, if required, is
-   bound to a hash of the exact request.
+   bound to a hash of the request, its target, the policy and what will run. In
+   `restricted` mode paths are first resolved on the server and checked again.
 5. The audit record is written **before** execution. If it cannot be written,
    the operation does not run.
 6. `executor` leases the tunnel, opens or reuses an SSH connection with the

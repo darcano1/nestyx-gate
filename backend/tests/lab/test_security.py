@@ -228,7 +228,7 @@ def test_transfer_link_dies_with_the_agent(world: World) -> None:
     path = f"{world.home('d')}/late.txt"
     url = agent.ok("create_transfer", server="direct", path=path, direction="upload")["url"]
     world.api.call("PATCH", f"/agents/{agent.id}", {"disabled": True})
-    assert agent.http.put(url, content=b"x").status_code == 404
+    assert agent.http.put(url, content=b"x").status_code == 401
     assert not Path(path).exists()
 
 

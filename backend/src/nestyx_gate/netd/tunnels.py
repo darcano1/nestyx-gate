@@ -25,6 +25,8 @@ from .validate import NetdError
 log = logging.getLogger("nestyx_gate.netd")
 
 PREFIX = "ngt"
+#: Longest management message accepted from openvpn.
+MAX_LINE = 64 * 1024
 Json = dict[str, Any]
 
 
@@ -199,8 +201,7 @@ class OpenVPNTunnel:
         try:
             listener.bind(str(self._socket_path))
             self._socket_path.chmod(0o666)
-            listener.listen(1)
-            listener.settimeout(10)
+            listener.listen(4)
             try:
                 self._process = subprocess.Popen(
                     ["openvpn", "--config", "stdin"],
@@ -219,20 +220,29 @@ class OpenVPNTunnel:
             with contextlib.suppress(BrokenPipeError):
                 self._process.stdin.write(self._config().encode())
                 self._process.stdin.close()
-            try:
-                control, _ = listener.accept()
-            except TimeoutError:
-                raise NetdError(
-                    "vpn_configuration_rejected", "OpenVPN did not accept the generated configuration."
-                ) from None
-            raw = control.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12)
-            if struct.unpack("3i", raw)[1] != uid:
-                control.close()
-                raise NetdError("network_setup_failed", "Unexpected peer on the management socket.")
+            control = self._accept(listener, self._process.pid)
         finally:
             listener.close()
             self._socket_path.unlink(missing_ok=True)
         threading.Thread(target=self._supervise, args=(control,), daemon=True).start()
+
+    @staticmethod
+    def _accept(listener: socket.socket, pid: int) -> socket.socket:
+        """Wait for exactly the process we started: all tunnels share one user."""
+        deadline = time.monotonic() + 10
+        while (left := deadline - time.monotonic()) > 0:
+            listener.settimeout(left)
+            try:
+                control, _ = listener.accept()
+            except TimeoutError:
+                break
+            raw = control.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12)
+            if struct.unpack("3i", raw)[0] == pid:
+                control.settimeout(None)
+                return control
+            log.warning("rejected an unexpected process on a management socket")
+            control.close()
+        raise NetdError("vpn_configuration_rejected", "OpenVPN did not accept the generated configuration.")
 
     def _supervise(self, control: socket.socket) -> None:
         buffer = b""
@@ -248,6 +258,8 @@ class OpenVPNTunnel:
                         break
                     buffer += data
                     *lines, buffer = buffer.split(b"\n")
+                    if len(buffer) > MAX_LINE:
+                        raise NetdError("network_setup_failed", "OpenVPN sent an oversized message.")
                     for line in lines:
                         self._event(control, line.decode("utf-8", "replace").strip())
         except (OSError, NetdError) as exc:

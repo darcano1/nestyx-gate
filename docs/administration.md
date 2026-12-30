@@ -32,8 +32,8 @@ ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
 If the key changes later, every connection is blocked until an administrator
 trusts the new one.
 
-**Passwords** work too. A password is bound to `user@host:port`; if you change
-one of these you must enter it again.
+**Passwords** work too. A password is only valid for the user, address, VPN and
+host key it was entered for; if you change one of these you must enter it again.
 
 **What agents read.** Name, description, tags, directories, repositories and
 deployment notes are given to agents to choose the right server and work
@@ -99,14 +99,16 @@ Shell operators have no meaning here: `;`, `|`, `$(…)` are passed as plain tex
 
 The list is as safe as the programs in it. Do not allow interpreters (`bash`,
 `python`), and be careful with programs that run others: `find`, `xargs`, `git`,
-`docker run`, `make`, `sudo`. `{path}` compares text; on the server a symbolic
-link inside an allowed directory may point elsewhere.
+`docker run`, `make`, `sudo`. Symbolic links in `{path}` are followed on the server
+first (this needs SFTP), and the command receives the real path. A link that
+leads out of the allowed directories is refused.
 
 ### Approval
 
 Any mode can require a person for commands, uploads, workflows or terminals. The
 request appears in *Approvals* with the exact text. An approval is valid for that
-request only, once, for a limited time.
+request only, once, for a limited time. If you change the server, the policy or
+the workflow in the meantime, the agent must ask again.
 
 ### Which grant wins
 
@@ -136,7 +138,12 @@ It keeps running on the server if the gateway restarts.
 * **Stop one operation** in *Jobs* or *Active sessions*.
 * **Stop one agent**: disable it, or revoke a token. Its work ends immediately.
 * **Stop everything**: the kill switch closes all connections and tunnels and
-  survives a restart. Releasing it needs an administrator's password.
+  survives a restart. Releasing it needs an administrator's password. If the
+  dashboard says that the worker was not reached, new work is blocked but running
+  work ends only when the worker (`nestyx-gate-executor`) is back.
+
+A stricter policy also ends running work of a kind it no longer allows. It does not
+end a command that was already running when you shortened the list of commands.
 
 *Audit logs* records every operation, refusal and change before it takes effect.
 *Verify* checks that no record was altered or removed. The log is also written to

@@ -260,6 +260,11 @@ fix_permissions() {
         chown -R root:nestyx-tls "$ETC/tls"
         chmod 0750 "$ETC/tls"
         find "$ETC/tls" -type f -exec chmod 0640 {} +
+        # Who has this key can impersonate the gateway: the web services must not.
+        if [[ -f "$ETC/tls/ca.key" && ! -L "$ETC/tls/ca.key" ]]; then
+            chown root:root "$ETC/tls/ca.key"
+            chmod 0400 "$ETC/tls/ca.key"
+        fi
     fi
 }
 

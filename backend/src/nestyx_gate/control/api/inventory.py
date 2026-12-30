@@ -11,6 +11,7 @@ from typing import Any
 from fastapi import APIRouter
 
 from ...common.errors import GateError, not_found
+from ...common.text import redact_patterns, sanitize
 from .. import schemas as s
 from ..db import Database, Row, new_id
 from ..gate import Gate
@@ -233,7 +234,10 @@ async def disconnect_vpn(vpn_id: str, body: s.Disconnect, gate: GateDep, session
 @router.get("/vpns/{vpn_id}/diagnostics")
 async def vpn_diagnostics(vpn_id: str, gate: GateDep, _: Operator) -> s.VpnDiagnostics:
     _one(gate.db, "vpns", vpn_id, "VPN")
-    return s.VpnDiagnostics(**await gate.executor.call("vpn.diagnostics", {"vpn_id": vpn_id}))
+    result = await gate.executor.call("vpn.diagnostics", {"vpn_id": vpn_id})
+    # The VPN server writes part of this log.
+    result["log"] = [redact_patterns(sanitize(line)) for line in result["log"]]
+    return s.VpnDiagnostics(**result)
 
 
 # -- groups -------------------------------------------------------------------
@@ -333,8 +337,14 @@ async def _save_server(gate: Gate, session: Admin, body: s.ServerIn, existing: R
     _check_references(db, body)
     server_id = existing["id"] if existing else new_id("srv")
     now = time.time()
-    moved = existing is None or any(existing[k] != getattr(body, k) for k in ("host", "port", "username"))
     keys = [k.model_dump() for k in body.host_keys]
+    known = {k["public_key"] for k in existing["host_keys"]} if existing else set()
+    # The executor refuses a stored password for anything else; ask for it now.
+    moved = (
+        existing is None
+        or any(existing[k] != getattr(body, k) for k in ("host", "port", "username", "vpn_id"))
+        or not {k["public_key"] for k in keys} <= known
+    )
     if existing and existing["host_keys"] != keys:
         # Accepting a new host key is what an attacker in the middle needs.
         session.require_confirmation()
@@ -359,7 +369,8 @@ async def _save_server(gate: Gate, session: Admin, body: s.ServerIn, existing: R
                         "host": body.host,
                         "port": body.port,
                         "username": body.username,
-                        "host_keys": [],
+                        "host_keys": [k["public_key"] for k in keys],
+                        "vpn": gate.vpn_for(body.vpn_id),
                     },
                 },
             )
@@ -369,7 +380,8 @@ async def _save_server(gate: Gate, session: Admin, body: s.ServerIn, existing: R
         else:
             raise GateError(
                 "password_required",
-                "Enter the password again: it is only valid for the user, host and port it was saved for.",
+                "Enter the password again: it is only valid for the user, address, VPN and host key "
+                "it was saved for.",
                 422,
             )
     values["password_secret_id"] = new_secret
@@ -391,6 +403,7 @@ async def _save_server(gate: Gate, session: Admin, body: s.ServerIn, existing: R
             vpn_id=body.vpn_id,
             host_keys=[k["fingerprint"] for k in keys],
         )
+    await gate.enforce_access()  # leaving a group can end access
     if old_secret and old_secret != new_secret:
         await gate.executor.call("secret.delete", {"secret_id": old_secret})
     return server_out(db, _one(db, "servers", server_id, "server"))

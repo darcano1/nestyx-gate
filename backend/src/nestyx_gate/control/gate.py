@@ -6,6 +6,8 @@ import asyncio
 import contextlib
 import logging
 import time
+from collections.abc import Iterator
+from dataclasses import dataclass
 from typing import Any
 
 from ..common.config import Config
@@ -13,7 +15,7 @@ from ..common.errors import GateError
 from ..common.ipc import Client
 from .audit import SYSTEM, Audit
 from .db import Database, Row
-from .policy import PolicyEngine
+from .policy import Operation, PolicyEngine
 
 log = logging.getLogger("nestyx_gate.control")
 Json = dict[str, Any]
@@ -61,6 +63,21 @@ class EventBus:
                 queue.put_nowait(None)
 
 
+@dataclass(eq=False)
+class Transfer:
+    """A running file operation, so that revocation can interrupt it."""
+
+    agent_id: str
+    server_id: str
+    operation: Operation | None
+    task: asyncio.Task[Any]
+    stopped: bool = False
+
+    def stop(self) -> None:
+        self.stopped = True
+        self.task.cancel()
+
+
 class Gate:
     def __init__(self, config: Config) -> None:
         self.config = config
@@ -71,6 +88,7 @@ class Gate:
         self.executor = Client(config.socket("executor"), "execution worker")
         self.connected = False
         self.vpn_states: dict[str, Json] = {}
+        self.transfers: set[Transfer] = set()
         self._tasks: list[asyncio.Task[None]] = []
 
     # -- settings ------------------------------------------------------------
@@ -269,6 +287,10 @@ class Gate:
         with self.db.transaction():
             for execution_id in chosen:
                 self.db.update("executions", execution_id, {"stop_requested": reason})
+        if ids is None:
+            for item in list(self.transfers):
+                if agent_id in (None, item.agent_id) and server_id in (None, item.server_id):
+                    item.stop()
         selection = {"agent_id": agent_id, "server_id": server_id, "ids": ids, "reason": reason}
         try:
             await self.executor.call("terminate", selection)
@@ -277,12 +299,58 @@ class Gate:
                 raise
         return chosen
 
-    async def set_kill_switch(self, active: bool) -> None:
-        # Stored first: if the executor is down, it stays frozen after it starts.
-        self.db.set_setting("kill_switch", active)
+    @contextlib.contextmanager
+    def transfer(self, agent_id: str, server_id: str, operation: Operation | None = None) -> Iterator[None]:
+        task = asyncio.current_task()
+        assert task
+        item = Transfer(agent_id, server_id, operation, task)
+        self.transfers.add(item)
+        try:
+            yield
+        except asyncio.CancelledError:
+            if not item.stopped:
+                raise
+            task.uncancel()
+            raise GateError("access_revoked", "An administrator stopped this transfer.", 403) from None
+        finally:
+            self.transfers.discard(item)
+
+    async def enforce_access(self) -> list[str]:
+        """After a change of grants, policies or groups: stop what is no longer allowed."""
+        lost = []
+        for row in self.db.all(
+            "SELECT id, kind, agent_id, server_id, timeout FROM executions WHERE state='running'"
+        ):
+            access = self.policy.effective(row["agent_id"], row["server_id"])
+            operation: Operation = row["kind"] if row["kind"] in ("workflow", "session") else "command"
+            # Diagnostics are stored as commands; they end by themselves within a minute.
+            if access is None or not (access.allows(operation) or row["timeout"] <= 60):
+                lost.append(row["id"])
+        for item in list(self.transfers):
+            access = self.policy.effective(item.agent_id, item.server_id)
+            if access is None or (item.operation and not access.allows(item.operation)):
+                item.stop()
+        if lost:
+            await self.terminate("access_revoked", ids=lost)
+        return lost
+
+    async def set_kill_switch(self, active: bool) -> bool:
+        """Returns whether the executor confirmed. New work is blocked in any case."""
+        # Stored first: if the executor is down, it finds both after it starts.
+        with self.db.transaction():
+            self.db.set_setting("kill_switch", active)
+            if active:
+                self.db.run("UPDATE executions SET stop_requested='kill_switch' WHERE state='running'")
         self.bus.publish({"type": "system"})
-        with contextlib.suppress(GateError):
+        if active:
+            for item in list(self.transfers):
+                item.stop()
+        try:
             await self.executor.call("freeze" if active else "unfreeze")
+        except GateError as exc:
+            log.warning("the executor did not confirm the kill switch: %s", exc.code)
+            return False
+        return True
 
     # -- housekeeping --------------------------------------------------------
 
@@ -296,6 +364,7 @@ class Gate:
 
     async def _tidy(self) -> None:
         now = time.time()
+        await self.enforce_access()  # grants expire
         self.db.run(
             "DELETE FROM web_sessions WHERE last_seen_at < ? OR created_at < ?", now - 7200, now - 86400
         )

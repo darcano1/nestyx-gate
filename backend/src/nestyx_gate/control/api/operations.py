@@ -19,7 +19,7 @@ from .. import schemas as s
 from ..agent_service import AgentService
 from ..db import Row
 from ..gate import DEFAULT_SETTINGS
-from .deps import Admin, GateDep, Operator, Viewer, get_service
+from .deps import Admin, GateDep, Operator, Viewer, active_session, get_service
 from .inventory import _one, _refresh_vpns
 
 router = APIRouter(prefix="/api", tags=["operations"])
@@ -334,15 +334,12 @@ async def update_settings(body: s.SettingsModel, gate: GateDep, session: Admin) 
             gate.audit.record(session.actor, "settings.update", changes=changes)
     if changes.get("full_access_enabled") is False:
         # Sessions and commands that relied on full access must not outlive it.
-        rows = gate.db.all("SELECT id, agent_id, server_id FROM executions WHERE state='running'")
-        lost = [r["id"] for r in rows if gate.policy.effective(r["agent_id"], r["server_id"]) is None]
-        if lost:
-            await gate.terminate("access_revoked", ids=lost)
+        await gate.enforce_access()
     return body
 
 
 @router.post("/kill-switch")
-async def kill_switch(body: s.KillSwitchIn, gate: GateDep, session: Operator) -> s.Ok:
+async def kill_switch(body: s.KillSwitchIn, gate: GateDep, session: Operator) -> s.KillSwitchOut:
     if not body.active:
         if session.user["role"] != "admin":
             raise GateError("role_required", "Only an administrator can release the kill switch.", 403)
@@ -352,8 +349,8 @@ async def kill_switch(body: s.KillSwitchIn, gate: GateDep, session: Operator) ->
         "kill_switch.activate" if body.active else "kill_switch.release",
         reason=body.reason or None,
     )
-    await gate.set_kill_switch(body.active)
-    return s.Ok()
+    reached = await gate.set_kill_switch(body.active)
+    return s.KillSwitchOut(worker_reached=reached)
 
 
 @router.get("/ca.crt", response_class=PlainTextResponse)
@@ -375,14 +372,17 @@ async def events(gate: GateDep, session: Viewer) -> StreamingResponse:
     async def stream() -> AsyncIterator[str]:
         with gate.bus.subscribe() as queue:
             yield "retry: 3000\n\n"
+            clock = asyncio.get_running_loop().time
+            check_at = clock() + 20
             while True:
                 try:
-                    async with asyncio.timeout(20):
+                    async with asyncio.timeout_at(check_at):
                         event = await queue.get()
                 except TimeoutError:
-                    # The session may have ended while the stream was open.
-                    if not gate.db.one("SELECT 1 AS ok FROM web_sessions WHERE id_hash=?", session.id_hash):
+                    # The session may have ended while the stream was open, however busy it is.
+                    if active_session(gate, session.id_hash) is None:
                         return
+                    check_at = clock() + 20
                     yield ": keep-alive\n\n"
                     continue
                 if event is None:

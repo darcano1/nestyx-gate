@@ -97,6 +97,11 @@ class Throttle:
             while len(self._failures) > 10_000:
                 self._failures.popitem(last=False)
 
+    def attempt(self, *keys: str) -> None:
+        """Count the attempt before the slow check, so parallel guesses do not slip through."""
+        self.check(*keys)
+        self.fail(*keys)
+
     def clear(self, *keys: str) -> None:
         for key in keys:
             self._failures.pop(key, None)

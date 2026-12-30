@@ -577,6 +577,11 @@ class KillSwitchIn(In):
     reason: str = Field("", max_length=500)
 
 
+class KillSwitchOut(Ok):
+    #: False: running work could not be confirmed as stopped. New work is blocked anyway.
+    worker_reached: bool
+
+
 class Checklist(BaseModel):
     vpn: bool
     server: bool

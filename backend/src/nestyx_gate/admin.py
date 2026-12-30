@@ -432,14 +432,18 @@ def restore_backup(config: Config, source: Path, passphrase_file: Path | None, k
         raise AdminError(f"The backup is incomplete: {', '.join(sorted(missing))}.")
     stamp = int(time.time())
     kept: list[tuple[Path, Path]] = []
+    written: list[Path] = []
 
     def replace(path: Path, data: bytes, mode: int, owner: str | None, group: str | None = None) -> None:
-        if path.exists():
-            previous = path.with_name(f"{path.name}.before-restore-{stamp}")
-            path.replace(previous)
-            kept.append((path, previous))
-        for suffix in ("-wal", "-shm"):
-            path.with_name(path.name + suffix).unlink(missing_ok=True)
+        # After a crash the latest changes are only in the -wal file. SQLite finds
+        # it by name, so all parts keep the same relation under the new name.
+        for suffix in ("", "-wal", "-shm"):
+            part = path.with_name(path.name + suffix)
+            if part.exists():
+                previous = path.with_name(f"{path.name}.before-restore-{stamp}{suffix}")
+                part.replace(previous)
+                kept.append((part, previous))
+        written.append(path)
         _write(path, data, mode, owner=owner, group=group or owner)
 
     try:
@@ -460,6 +464,9 @@ def restore_backup(config: Config, source: Path, passphrase_file: Path | None, k
             finally:
                 vault.close()
     except BaseException:
+        for path in written:
+            for suffix in ("", "-wal", "-shm"):
+                path.with_name(path.name + suffix).unlink(missing_ok=True)
         for path, previous in reversed(kept):
             previous.replace(path)
         raise

@@ -62,7 +62,9 @@ class Target:
 
     @property
     def binding(self) -> str:
-        return json.dumps([self.username, self.host.lower(), self.port])
+        """What a password is valid for. The VPN counts: another one leads to another machine."""
+        vpn = self.vpn.secret_id if self.vpn else None
+        return json.dumps([self.username, self.host.lower(), self.port, vpn])
 
 
 def load_private_key(text: str, passphrase: str | None) -> asyncssh.SSHKey:
@@ -114,10 +116,12 @@ class SshPool:
     def _credentials(self, target: Target) -> Json:
         if target.auth_kind == "password":
             secret = self._vault.open(target.secret_id, "ssh_password")
-            if secret["binding"] != target.binding:
+            # Control chooses the target, but it cannot send the password anywhere else.
+            if secret["binding"] != target.binding or not set(target.host_keys) <= set(secret["host_keys"]):
                 raise GateError(
                     "password_not_valid_here",
-                    "The stored password was entered for a different user, host or port. Enter it again.",
+                    "The stored password was entered for a different user, address, VPN or host key. "
+                    "Enter it again.",
                     409,
                 )
             return {

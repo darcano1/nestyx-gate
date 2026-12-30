@@ -196,6 +196,10 @@ CREATE INDEX approvals_state ON approvals (state, created_at DESC);
 CREATE TABLE tickets (
   id_hash TEXT PRIMARY KEY,
   agent_id TEXT NOT NULL REFERENCES agents(id) ON DELETE CASCADE,
+  -- The link is worth no more than the token it was requested with.
+  token_id TEXT NOT NULL REFERENCES agent_tokens(id) ON DELETE CASCADE,
+  -- Server and policy at that time; a change voids the link.
+  access_hash TEXT NOT NULL,
   server_id TEXT NOT NULL REFERENCES servers(id) ON DELETE CASCADE,
   direction TEXT NOT NULL CHECK (direction IN ('upload', 'download')),
   path TEXT NOT NULL,

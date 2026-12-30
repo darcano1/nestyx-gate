@@ -65,7 +65,15 @@ access, and vulnerabilities in the Linux kernel, OpenSSH, OpenVPN or WireGuard.
 * Deny by default. Servers without a grant are indistinguishable from servers
   that do not exist.
 * Handles are bound to the agent that created them.
-* An approval covers the hash of one exact request, once, for a limited time.
+* An approval covers one exact request, once, for a limited time. The hash
+  includes the server's address, account, VPN and host keys, the policy and the
+  final command or workflow script: if any of them changes, the approval is void.
+  The person who decides sees the complete text, or the request is refused.
+* In `restricted` mode, `{path}` arguments and working directories are resolved on
+  the server before the check, so a link inside an allowed directory does not lead
+  out of it. If the path cannot be resolved, the command does not run.
+* A transfer link is worth no more than the token that requested it. Revocation,
+  expiry, source network, server and policy are checked again when it is used.
 
 ### T3 – Prompt injection from remote systems
 * Remote output is returned in a dedicated field labelled as untrusted data, and
@@ -97,31 +105,42 @@ access, and vulnerabilities in the Linux kernel, OpenSSH, OpenVPN or WireGuard.
 * Host keys are pinned. There is no trust-on-first-use without a human: the
   administrator confirms a fingerprint. A mismatch blocks the connection and is
   audited.
-* Passwords are bound to `user@host:port` inside the ciphertext.
+* Passwords are bound to the user, host, port, VPN and trusted host keys inside
+  the ciphertext. The executor refuses to use them for anything else, even if the
+  control database says so.
 
 ### T7 – Attacks on the dashboard
-* `HttpOnly; Secure; SameSite=Strict` cookie, CSRF token on every state change,
-  strict `Origin` check, CSP without inline script, no CORS.
-* argon2id password hashes, login throttling by account and address.
+* `HttpOnly; Secure; SameSite=Strict` cookie, strict `Origin` check on every state
+  change, CSP without inline script, no CORS. Signed-in requests also need a CSRF
+  token; first setup and sign-in have no session yet and rely on the `Origin`
+  check.
+* argon2id password hashes. Attempts are counted by account and address before the
+  hash is computed, so parallel guesses do not get around the limit.
 * The first administrator can only be created with a token printed on the host.
 * Sensitive changes (full access, users, kill switch release) require the
   password again.
 
 ### T8 – Compromise of one process
 * `mcp`: sees tokens in transit while compromised; no stored tokens, database
-  or credentials.
+  or credentials. It can read the certificate for its own port, but not the key of
+  the local certificate authority: only root can.
 * `control`: can act within configured servers and alter policy, and sees new
   secrets while an administrator is entering them. It cannot read stored ones.
 * `executor`: holds the vault. This is the most valuable target, which is why it
   has no network listener and accepts one local peer.
-* `openvpn`: unprivileged; holds only its own tunnel.
+* `openvpn`: unprivileged; holds only its own tunnel. netd accepts a management
+  connection only from the exact process it started.
 * `netd`: privileged; reachable only from the executor through five methods.
 
 ### T9 – Loss of control
 * The kill switch closes every connection and tunnel in the executor and blocks
   new work until an administrator releases it. It survives restarts.
-* Disabling an agent or revoking a token cancels its commands, sessions and jobs,
-  including detached jobs on the remote host when it is reachable.
+* Disabling an agent or revoking a token cancels its commands, sessions, jobs and
+  file transfers, including detached jobs on the remote host when it is reachable.
+* A policy, grant or group change ends work of a kind the agent may no longer do.
+* If the executor is down when you press the kill switch, new work is blocked at
+  once and the dashboard says that running work is not confirmed as stopped. The
+  executor ends detached jobs as soon as it is back.
 
 ### T10 – Audit tampering
 * Records are hash-chained; verification detects edits, reordering and removal
@@ -135,6 +154,11 @@ access, and vulnerabilities in the Linux kernel, OpenSSH, OpenVPN or WireGuard.
 * The checks on SFTP paths resolve symbolic links before use. A process on the
   remote host racing the check could redirect one access. The remote host is
   already outside the trust boundary.
+* What an agent types into a session is recorded after pattern redaction. A secret
+  in an unknown format would be in the audit log.
+* Files downloaded as `base64` or through a transfer link are passed on unchanged.
+  Redaction applies to text only.
+* Narrowing the list of allowed commands does not end a command already running.
 * Restarting netd tears down tunnels. Detached jobs continue remotely and are
   reattached.
 * A stolen token is usable from allowed networks until revoked or expired.
