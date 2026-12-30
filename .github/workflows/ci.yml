@@ -123,7 +123,7 @@ jobs:
         with:
           persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install -y bats shellcheck
-      - run: shellcheck -x lab/setup.sh deploy/*.sh deploy/proxmox/*.sh
+      - run: shellcheck -x lab/*.sh deploy/*.sh deploy/proxmox/*.sh
       - run: bats deploy/tests deploy/proxmox/tests
 
   install:
