@@ -127,10 +127,6 @@
     "description": "The address is wrong, or the item was deleted.",
     "action": "Go to the overview"
   },
-  "notBuilt": {
-    "title": "This page is not built yet",
-    "hint": "The gateway already supports it; the dashboard page is still missing."
-  },
   "killSwitch": {
     "allowed": "Agent access is on",
     "stop": "Stop all agents",
@@ -147,7 +143,9 @@
     "releaseTitle": "Allow agents again?",
     "releaseDescription": "Agents can work again at once, within their access policies. What was ended does not resume.",
     "releasedToast": "Agents can work again.",
-    "adminOnly": "Only an administrator can allow access again."
+    "adminOnly": "Only an administrator can allow access again.",
+    "unconfirmed_one": "{{count}} job is not confirmed as stopped. The gateway keeps trying.",
+    "unconfirmed_other": "{{count}} jobs are not confirmed as stopped. The gateway keeps trying."
   },
   "mode": {
     "read_only": "Read only",
@@ -168,7 +166,8 @@
       "command": "Command",
       "job": "Job",
       "workflow": "Workflow",
-      "session": "Session"
+      "session": "Session",
+      "diagnostic": "Diagnostic"
     },
     "agent": "Agent",
     "server": "Server",
@@ -187,7 +186,58 @@
       "failed": "Failed",
       "timed_out": "Timed out",
       "cancelled": "Cancelled",
-      "lost": "Connection lost"
+      "lost": "Connection lost",
+      "stopping": "Stopping"
+    },
+    "output": "Output",
+    "outputRole": "Reading output needs the operator role.",
+    "outputCut": "Only the newest part of the output is shown.",
+    "outputGone": "The output is no longer available. The gateway keeps the output of commands and sessions only for a while.",
+    "outputWaiting": "Nothing has been written yet.",
+    "outputNone": "The operation wrote nothing.",
+    "stdout": "Standard output",
+    "stderr": "Error output",
+    "finished": "Finished",
+    "noneFinished": "Nothing has finished yet.",
+    "older": "Load older",
+    "runningCount_one": "{{count}} operation running",
+    "runningCount_other": "{{count}} operations running",
+    "filter": {
+      "state": "Status",
+      "anyState": "Any status",
+      "anyKind": "Any type",
+      "anyAgent": "Any agent",
+      "anyServer": "Any server",
+      "noMatchesHint": "Change or clear the filters."
+    },
+    "stoppingHint": "The server has not confirmed the stop yet. The gateway keeps trying.",
+    "reasons": {
+      "still_running": "Processes of another user are left on the server, for example after sudo. End them there.",
+      "start_unconfirmed": "The connection broke during the start, so the job was ended as a precaution.",
+      "server_unreachable": "The server could not be reached.",
+      "remote_files_missing": "The files of the job are no longer on the server.",
+      "cancelled": "It was stopped.",
+      "cancelled_by_operator": "A person stopped it.",
+      "cancelled_by_agent": "The agent stopped it.",
+      "closed_by_agent": "The agent closed it.",
+      "stopped_by_operator": "A person stopped the work of the agent.",
+      "kill_switch": "All agents were stopped.",
+      "access_revoked": "The access of the agent was removed.",
+      "agent_disabled": "The agent was disabled.",
+      "agent_deleted": "The agent was deleted.",
+      "token_revoked": "The token was revoked.",
+      "server_deleted": "The server was deleted.",
+      "time_limit": "The time limit was reached.",
+      "idle_limit": "The session was idle for too long.",
+      "connection_lost": "The connection to the server broke.",
+      "gateway_stopped": "The gateway was shut down.",
+      "gateway_restarted": "The gateway was restarted.",
+      "channel_refused": "The server refused to open a channel.",
+      "killed_on_server": "It was ended on the server, outside the gateway.",
+      "job_not_started": "The job could not be started.",
+      "host_key_mismatch": "The host key of the server did not match.",
+      "internal_error": "Internal error. Details are in the gateway log.",
+      "signal": "Ended by the signal {{signal}}."
     }
   },
   "overview": {
@@ -447,7 +497,25 @@
       "description": "The private key is stored encrypted and cannot be read back.",
       "action": "Import key",
       "done": "{{name}} was imported."
-    }
+    },
+    "description": "SSH keys the gateway uses to sign in to servers. Private keys are stored encrypted and cannot be read back by anyone.",
+    "type": "Type",
+    "fingerprint": "Fingerprint",
+    "usedBy": "Used by",
+    "unused": "No server",
+    "created": "Created",
+    "origin": "Origin",
+    "generated": "Generated on the gateway",
+    "imported": "Imported",
+    "writeOnly": "The private key cannot be read back. Only the public key is shown.",
+    "installAny": "Add this line to ~/.ssh/authorized_keys of the account the gateway signs in as, on each server that uses this key.",
+    "empty": "No SSH keys yet",
+    "emptyHint": "Generate a key on the gateway, or import one you already use. Then choose it in the settings of a server.",
+    "inUse": "This key cannot be deleted while servers use it. Give them another key first.",
+    "delete": "Delete key",
+    "deleted": "{{name}} was deleted.",
+    "deleteTitle": "Delete {{name}}?",
+    "deleteHint": "The private key is erased and cannot be recovered. The line in authorized_keys on servers stays until you remove it."
   },
   "vpn": {
     "listDescription": "WireGuard and OpenVPN tunnels, each in its own isolated network. The gateway opens them when a server needs them.",
@@ -477,7 +545,7 @@
     "idleTimeoutHint": "Running work keeps the tunnel open.",
     "dnsOverride": "Own DNS servers",
     "dnsOverrideHint": "Used instead of those in the configuration.",
-    "stored": "The configuration and its secrets are stored and cannot be read back. To replace them, import the new file as another connection and move the servers.",
+    "stored": "The configuration and its secrets are stored and cannot be read back. To change them, use “Replace configuration”.",
     "empty": "No network connections yet",
     "emptyHint": "Import a WireGuard or OpenVPN file to reach servers in a private network. Servers with a public address do not need one.",
     "connect": "Connect",
@@ -551,6 +619,15 @@
       "writeOnly": "The configuration is stored encrypted and cannot be read back. Keep the original file if you need it elsewhere.",
       "save": "Save connection",
       "done": "{{name}} was imported."
+    },
+    "replace": {
+      "open": "Replace configuration",
+      "title": "Replace the configuration of {{name}}",
+      "description": "Name, settings and servers stay. The new file must be of the same kind.",
+      "warning": "Replacing interrupts running connections through this tunnel. Servers behind it that sign in with a password will ask for that password again.",
+      "action": "Replace configuration",
+      "confirmTitle": "Replace the configuration of {{name}}?",
+      "done": "The configuration of {{name}} was replaced."
     }
   },
   "onboarding": {
@@ -641,5 +718,488 @@
       "troubleCertificate": "The client must trust the CA certificate from the previous step.",
       "troublePort": "The machine of the agent must reach the address and port shown in the configuration."
     }
+  },
+  "jobs": {
+    "description": "Commands, long-running jobs and workflow runs started by agents.",
+    "empty": "No agent has run anything yet",
+    "emptyHint": "Commands appear here as soon as an agent with access to a server runs one."
+  },
+  "sessions": {
+    "description": "Interactive terminals that agents have open, and those that have ended. Only policies with full SSH access allow them.",
+    "empty": "No sessions yet",
+    "emptyHint": "A session appears here when an agent with full SSH access opens one."
+  },
+  "agent": {
+    "description": "Each AI client gets its own identity and tokens. It reaches only the servers you assign.",
+    "add": "Add agent",
+    "addTitle": "Add an agent",
+    "addHint": "After saving, create a token and assign access.",
+    "editTitle": "Edit {{name}}",
+    "added": "{{name}} was added.",
+    "saved": "{{name}} was saved.",
+    "name": "Name",
+    "descriptionField": "Description",
+    "networks": "Allowed source networks",
+    "networksHint": "Addresses or networks such as 192.0.2.0/24. Press Enter after each. Empty means any address.",
+    "anyNetwork": "Any address",
+    "empty": "No agents yet",
+    "emptyHint": "Add an agent for each AI client on each machine, then give it a token and access.",
+    "grants": "Assignments",
+    "grantCount_one": "{{count}} assignment",
+    "grantCount_other": "{{count}} assignments",
+    "activeTokens": "Active tokens",
+    "running": "Running now",
+    "lastUsed": "Last used",
+    "state": {
+      "enabled": "Enabled",
+      "disabled": "Disabled",
+      "working": "Working",
+      "noToken": "No active token"
+    },
+    "stop": "Stop its work",
+    "stopTitle": "Stop the work of {{name}}?",
+    "stopHint": "Its running commands, jobs, sessions and transfers are ended now. Its tokens and access stay, so it can start again.",
+    "stopped": "The work of {{name}} is being stopped.",
+    "disable": "Disable",
+    "enable": "Enable",
+    "disableTitle": "Disable {{name}}?",
+    "disableHint": "Its requests are refused and running work ends now. You can enable it again; what was ended does not resume.",
+    "disabledToast": "{{name}} is disabled.",
+    "enabledToast": "{{name}} is enabled.",
+    "disabledNotice": "This agent is disabled. All its requests are refused.",
+    "delete": "Delete agent",
+    "deleteTitle": "Delete {{name}}?",
+    "deleteHint": "Running work ends now, and its tokens and assignments are removed. The audit log keeps its records.",
+    "deleted": "{{name}} was deleted.",
+    "allJobs": "All its jobs",
+    "noActivity": "This agent has not run anything yet.",
+    "token": {
+      "title": "Tokens",
+      "hint": "A token is how a client proves it is this agent. Revoking one refuses it at once and ends the running work of the agent immediately.",
+      "label": "Name",
+      "labelHint": "For example the machine it will be used on.",
+      "expires": "Expires",
+      "none": "No tokens. The agent cannot connect until you create one.",
+      "create": "Create token",
+      "createTitle": "Create a token for {{name}}",
+      "createdTitle": "Token created",
+      "done": "I have copied the token",
+      "revoke": "Revoke token",
+      "revokeNamed": "Revoke token {{name}}",
+      "revokeTitle": "Revoke {{name}}?",
+      "revokeHint": "The token stops working at once and all running work of this agent ends immediately. It cannot be restored.",
+      "revokedToast": "The token is revoked.",
+      "state": {
+        "active": "Active",
+        "revoked": "Revoked",
+        "expired": "Expired"
+      }
+    },
+    "access": {
+      "title": "Access",
+      "hint": "An assignment gives a policy on a server or a group. Removing one ends the work it allowed.",
+      "none": "No assignments. For this agent, no server exists.",
+      "add": "Assign access",
+      "addTitle": "Assign access to {{name}}",
+      "addHint": "Assigning the same server or group again replaces its policy.",
+      "added": "Access assigned.",
+      "scope": "Server or group",
+      "chooseScope": "Choose a server or group",
+      "choosePolicy": "Choose a policy",
+      "noPolicies": "There is no policy yet.",
+      "until": "Ends on",
+      "untilHint": "At the end of that day. Empty means no end.",
+      "pastDate": "Choose today or a later day.",
+      "expired": "Ended",
+      "remove": "Remove access",
+      "removeNamed": "Remove access to {{name}}",
+      "removeTitle": "Remove access to {{name}}?",
+      "removeHint": "Running work that is no longer allowed ends now.",
+      "removed": "Access removed.",
+      "fullOff": "Full SSH access is switched off in Settings, so assignments with that mode give no access at the moment.",
+      "effective": "Result per server",
+      "effectiveHint": "What applies right now. An assignment on a server beats those of its groups; between groups the strictest mode wins.",
+      "noAccess": "No access",
+      "source": "Comes from",
+      "direct": "Assignment on this server",
+      "noServers": "There are no servers yet."
+    }
+  },
+  "policy": {
+    "description": "A policy says what an agent may do on a server. It applies once you assign it on the page of an agent.",
+    "add": "Add policy",
+    "create": "Create policy",
+    "added": "{{name}} was created.",
+    "saved": "{{name}} was saved.",
+    "name": "Name",
+    "empty": "No policies yet",
+    "emptyHint": "Start with a read-only policy. It lets an agent look around without changing anything.",
+    "approval": "Approval required",
+    "noApproval": "Nothing",
+    "usedBy": "Assigned to",
+    "grantCount_one": "{{count}} assignment",
+    "grantCount_other": "{{count}} assignments",
+    "unused": "This policy is not assigned to anyone.",
+    "changeAffects_one": "Saving changes {{count}} assignment at once. Running work that is no longer allowed ends.",
+    "changeAffects_other": "Saving changes {{count}} assignments at once. Running work that is no longer allowed ends.",
+    "modeHint": "The mode sets the limits of what is possible at all.",
+    "modes": {
+      "read_only": "Built-in diagnostics and reading files in the allowed directories. There is no command line. Logs shown by diagnostics may contain personal data or secrets.",
+      "restricted": "The above, plus only the commands you list. Arguments must match exactly, and shell characters are passed as plain text.",
+      "workflows": "Diagnostics, files and the deployment workflows prepared for the server. The agent chooses a workflow and its parameters, never a command.",
+      "full": "A real shell and terminal: anything the SSH account can do, including reading every secret that account can reach on the server."
+    },
+    "fullOff": "Full SSH access is switched off.",
+    "openSettings": "Enable it in Settings",
+    "fullTitle": "This gives a full shell",
+    "fullWarning": "A full shell can read every secret on the server that the account can reach, change the system within its rights, and reach whatever the server can reach. Use a dedicated account with few rights.",
+    "commandsWarning": "The list is only as safe as the programs in it. Do not allow interpreters such as bash or python, and be careful with programs that run others: find, xargs, git, docker run, make, sudo.",
+    "commandsHint": "One command per line. Everything must match exactly except the placeholders below.",
+    "line": "Line {{line}}: {{message}}",
+    "template": {
+      "quotes": "A quote is not closed.",
+      "program": "The program name cannot be a placeholder.",
+      "placeholder": "Unknown placeholder {{word}}. Use {word}, {int}, {path} or {one|two}.",
+      "shell": "'{{character}}' has no effect, because commands run without a shell. Write one program per line, or put the argument in single quotes."
+    },
+    "placeholder": {
+      "word": "One name: letters, digits and . _ @ : / + -, not starting with a dash, without ..",
+      "int": "A number.",
+      "path": "A path inside the allowed directories.",
+      "choice": "Exactly one of the words listed, for example {reload|restart}."
+    },
+    "files": "Files",
+    "filesHint": "File access is limited to these directories and what is below them.",
+    "filesFullHint": "Limits file transfers only. A full shell is not held back by this list.",
+    "paths": "Allowed directories",
+    "pathsHint": "One absolute path per line.",
+    "upload": "Allow uploads",
+    "uploadHint": "The agent can write files into the allowed directories.",
+    "uploadNeedsPath": "Uploads need at least one allowed directory.",
+    "fullUploads": "Full access always includes uploads.",
+    "approvalHint": "The agent waits until a person approves the exact request.",
+    "nothingToApprove": "This mode only looks, so there is nothing to approve.",
+    "approve": {
+      "command": "Each command and job",
+      "upload": "Each upload",
+      "workflow": "Each workflow run",
+      "session": "Each new terminal session"
+    },
+    "limits": "Time limits",
+    "commandSeconds": "Longest command (seconds)",
+    "commandSecondsHint": "5 to 3600. A command that takes longer is ended.",
+    "jobSeconds": "Longest job (seconds)",
+    "jobSecondsHint": "60 to 172800 (two days).",
+    "delete": "Delete policy",
+    "inUse": "This policy is assigned. Remove the assignments to delete it.",
+    "deleteTitle": "Delete {{name}}?",
+    "deleteHint": "The policy is removed. No access changes, because it is not assigned.",
+    "deleted": "{{name}} was deleted."
+  },
+  "workflow": {
+    "description": "Deployment steps written by you. An agent picks a workflow and its parameters, and cannot change the script.",
+    "add": "Add workflow",
+    "create": "Create workflow",
+    "added": "{{name}} was created.",
+    "saved": "{{name}} was saved.",
+    "name": "Name",
+    "nameHint": "Agents see this name.",
+    "descriptionHint": "Tell the agent what it does and when to use it.",
+    "empty": "No workflows yet",
+    "emptyHint": "Write the steps of a deployment once, then allow agents to run it with a policy in workflow mode.",
+    "noServers": "No server",
+    "steps": "Steps",
+    "lastRun": "Last run",
+    "noRun": "No recent run",
+    "recentRuns": "Recent runs",
+    "where": "Where it runs",
+    "whereHint": "Windows servers cannot run workflows.",
+    "serversHint": "Only agents whose access to a server includes workflows can run it there.",
+    "chooseServers": "Choose servers",
+    "directory": "Start directory",
+    "timeout": "Time limit (seconds)",
+    "timeoutHint": "10 to 172800, for the whole run.",
+    "parameters": "Parameters",
+    "parametersHint": "Values the agent chooses. They arrive as environment variables, so write \"$PARAM_NAME\" with the quotes.",
+    "parameter": {
+      "number": "Parameter {{number}}",
+      "name": "Parameter name",
+      "nameRule": "Start with a letter; use letters, digits and underscores, at most 40.",
+      "duplicate": "Parameter names must be unique.",
+      "use": "In a step:",
+      "pattern": "Allowed values (regular expression)",
+      "patternHint": "The whole value must match. The default allows one word without spaces or shell characters.",
+      "required": "Required",
+      "requiredHint": "Without a default, the agent must give a value.",
+      "default": "Default value",
+      "add": "Add parameter",
+      "remove": "Remove parameter {{number}}"
+    },
+    "stepsHint": "Each step is a shell script of its own. The run stops at the first failing step unless that step allows it.",
+    "step": {
+      "number": "Step {{number}}",
+      "name": "Step name",
+      "command": "Command",
+      "allowFailure": "Continue if this step fails",
+      "add": "Add step",
+      "up": "Move step {{number}} up",
+      "down": "Move step {{number}} down",
+      "remove": "Remove step {{number}}"
+    },
+    "movedTo": "Step moved to position {{position}}.",
+    "needStep": "Add at least one step.",
+    "fixSteps": "Fill in the name and command of every step.",
+    "fixParameters": "Check the parameter names.",
+    "delete": "Delete workflow",
+    "deleteTitle": "Delete {{name}}?",
+    "deleteHint": "Agents can no longer run it. Past runs stay in Jobs and in the audit log.",
+    "deleted": "{{name}} was deleted."
+  },
+  "audit": {
+    "title": "Audit log",
+    "description": "Every operation, refusal and change, recorded before it takes effect.",
+    "search": "Search action, name or detail",
+    "actorType": "Actor type",
+    "anyActor": "Anyone",
+    "actors": {
+      "user": "Person",
+      "agent": "Agent",
+      "system": "Gateway"
+    },
+    "actor": "Who",
+    "action": "What",
+    "target": "On",
+    "targetType": "Kind of target",
+    "outcome": "Outcome",
+    "anyOutcome": "Any outcome",
+    "ip": "Address",
+    "code": "Action code",
+    "record": "Record number",
+    "detail": "Detail",
+    "showTarget": "Show only records about this target",
+    "onlyTarget": "Only records about",
+    "older": "Load older records",
+    "empty": "No records yet",
+    "emptyHint": "Records appear as soon as something happens on the gateway.",
+    "verify": "Verify",
+    "intact": "The log is intact",
+    "intactHint_one": "{{count}} record checked. None was altered or removed from the middle of the chain.",
+    "intactHint_other": "{{count}} records checked. None was altered or removed from the middle of the chain.",
+    "broken": "The log has been altered",
+    "brokenHint": "The chain breaks at record {{seq}}, after {{count}} correct records. Treat the gateway as compromised and compare with the copy in the system journal.",
+    "export": "Export CSV",
+    "exportHint": "The export applies the search text only, not the other filters, and holds at most 50,000 records.",
+    "tool": "Refused agent request: {{tool}}",
+    "outcomes": {
+      "success": "Success",
+      "succeeded": "Succeeded",
+      "approved": "Approved",
+      "denied": "Denied",
+      "blocked": "Blocked",
+      "failure": "Failure",
+      "failed": "Failed",
+      "timed_out": "Timed out",
+      "started": "Started",
+      "pending": "Waiting",
+      "cancelled": "Cancelled",
+      "lost": "Connection lost"
+    },
+    "actions": {
+      "setup": {
+        "completed": "Gateway set up"
+      },
+      "auth": {
+        "login": "Sign-in",
+        "password_changed": "Own password changed"
+      },
+      "user": {
+        "create": "Account created",
+        "update": "Account changed",
+        "delete": "Account deleted"
+      },
+      "server": {
+        "create": "Server added",
+        "update": "Server changed",
+        "delete": "Server deleted",
+        "scan": "Host keys read",
+        "test": "Connection tested",
+        "host_key_mismatch": "Host key did not match"
+      },
+      "group": {
+        "create": "Group added",
+        "update": "Group changed",
+        "delete": "Group deleted"
+      },
+      "credential": {
+        "create": "SSH key stored",
+        "delete": "SSH key deleted"
+      },
+      "vpn": {
+        "create": "Network connection imported",
+        "update": "Network connection changed",
+        "replace_configuration": "VPN configuration replaced",
+        "delete": "Network connection deleted",
+        "connect": "VPN connect requested",
+        "disconnect": "VPN disconnected",
+        "failed": "VPN failed"
+      },
+      "agent": {
+        "create": "Agent added",
+        "update": "Agent changed",
+        "delete": "Agent deleted",
+        "stop": "Agent work stopped",
+        "token_create": "Token created",
+        "token_revoke": "Token revoked"
+      },
+      "policy": {
+        "create": "Policy created",
+        "update": "Policy changed",
+        "delete": "Policy deleted"
+      },
+      "grant": {
+        "create": "Access assigned",
+        "delete": "Access removed"
+      },
+      "workflow": {
+        "create": "Workflow created",
+        "update": "Workflow changed",
+        "delete": "Workflow deleted",
+        "start": "Workflow started",
+        "finished": "Workflow finished",
+        "cancel": "Workflow stopped by a person"
+      },
+      "command": {
+        "execute": "Command run",
+        "finished": "Command finished",
+        "cancel": "Command stopped by a person"
+      },
+      "diagnostic": {
+        "run": "Diagnostic run",
+        "finished": "Diagnostic finished",
+        "cancel": "Diagnostic stopped by a person"
+      },
+      "job": {
+        "start": "Job started",
+        "finished": "Job finished",
+        "cancel": "Job stopped"
+      },
+      "session": {
+        "open": "Session opened",
+        "write": "Input sent to a session",
+        "finished": "Session ended",
+        "cancel": "Session stopped by a person"
+      },
+      "file": {
+        "list": "Files listed",
+        "download": "File downloaded",
+        "upload": "File uploaded"
+      },
+      "transfer": {
+        "create": "Transfer link created"
+      },
+      "approval": {
+        "requested": "Approval requested",
+        "approve": "Request approved",
+        "deny": "Request denied"
+      },
+      "settings": {
+        "update": "Settings changed"
+      },
+      "kill_switch": {
+        "activate": "All agents stopped",
+        "release": "Agents allowed again"
+      },
+      "audit": {
+        "export": "Audit log exported"
+      }
+    }
+  },
+  "settings": {
+    "general": "General",
+    "accounts": "Accounts",
+    "account": "Your account",
+    "connection": "Connection",
+    "readOnly": "You can read these settings. Changing them needs the administrator role.",
+    "saved": "Settings saved.",
+    "fullDescription": "A global switch. While it is off, no policy with full access gives any access.",
+    "full": "Allow full SSH access to be assigned",
+    "fullHint": "Enabling this assigns nothing by itself.",
+    "fullTitle": "Allow full SSH access?",
+    "fullConfirm": "Agents with a full-access policy get a real shell and can read every secret their SSH account can reach on that server. The change takes effect when you save.",
+    "fullAction": "Allow full access",
+    "fullTyped": "full access",
+    "fullOffEffect": "Saving ends sessions and commands that rely on full access.",
+    "section": {
+      "limits": "Limits for agents",
+      "time": "Approvals and sessions",
+      "retention": "How long records are kept"
+    },
+    "field": {
+      "requests_per_minute": "Requests per minute",
+      "max_parallel_operations": "Operations at once",
+      "max_transfer_mb": "Largest file transfer (MiB)",
+      "approval_minutes": "Approval valid for (minutes)",
+      "session_idle_minutes": "Close idle sessions after (minutes)",
+      "session_max_minutes": "Longest session (minutes)",
+      "job_retention_days": "Job history (days)",
+      "audit_retention_days": "Audit log (days)"
+    },
+    "fieldHint": {
+      "requests_per_minute": "10 to 6000, counted for each agent.",
+      "max_parallel_operations": "1 to 50, for each agent. Applies to running operations and to transfers.",
+      "max_transfer_mb": "1 to 10240, for one upload or download.",
+      "approval_minutes": "1 to 1440. A request that waits longer expires.",
+      "session_idle_minutes": "1 to 240 without input or output.",
+      "session_max_minutes": "5 to 1440, even if the session is busy.",
+      "job_retention_days": "1 to 365. Older jobs and their output are removed.",
+      "audit_retention_days": "30 to 3650. Older records are removed. Changing this asks for your password."
+    },
+    "mcp": "MCP address",
+    "maintenance": "Backup and keys",
+    "maintenanceHint": "These are done on the gateway itself, as root. The backup asks for a passphrase and writes an encrypted file: copy it off the host and keep the passphrase separately.",
+    "backup": "Create a backup",
+    "restore": "Restore a backup",
+    "rotate": "Replace the master key (take a new backup afterwards)"
+  },
+  "account": {
+    "roles": "What each role may do",
+    "role": {
+      "admin": "Administrator",
+      "operator": "Operator",
+      "viewer": "Viewer"
+    },
+    "roleHint": {
+      "admin": "Also changes servers, networks, policies, agents, settings and accounts.",
+      "operator": "Also decides approvals, connects networks, tests servers, stops work and uses the stop switch.",
+      "viewer": "Sees everything except secrets and command output, and changes nothing."
+    },
+    "add": "Add account",
+    "addTitle": "Add an account",
+    "added": "{{name}} was added.",
+    "saved": "{{name}} was saved.",
+    "roleLabel": "Role",
+    "roleOf": "Role of {{name}}",
+    "lastLogin": "Last sign-in",
+    "you": "you",
+    "ownHint": "Your own account",
+    "reset": "Reset password",
+    "resetNamed": "Reset password of {{name}}",
+    "resetTitle": "New password for {{name}}",
+    "resetHint": "They are signed out everywhere. Give them the new password by a safe way.",
+    "resetDone": "The password of {{name}} was reset.",
+    "disableNamed": "Disable {{name}}",
+    "enableNamed": "Enable {{name}}",
+    "disableTitle": "Disable {{name}}?",
+    "disableHint": "They are signed out at once and cannot sign in until enabled again.",
+    "delete": "Delete account",
+    "deleteTitle": "Delete {{name}}?",
+    "deleteHint": "The account is removed. The audit log keeps what was done with it.",
+    "deleted": "The account was deleted.",
+    "changeTitle": "Change password",
+    "changeHint": "Your other signed-in browsers are signed out.",
+    "currentPassword": "Current password",
+    "newPassword": "New password",
+    "change": "Change password",
+    "changed": "Your password was changed."
   }
 }

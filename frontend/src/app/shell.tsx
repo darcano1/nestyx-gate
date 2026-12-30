@@ -31,11 +31,15 @@ import { RequireSession } from './session'
 import { UserButton } from './user-button'
 
 const LazyUserMenu = lazy(() => import('./user-menu'))
-const UserMenu = () => (
-  <Suspense fallback={<UserButton />}>
-    <LazyUserMenu />
-  </Suspense>
-)
+function UserMenu() {
+  // A tap on the stand-in is kept: the menu opens as soon as it has loaded.
+  const [wanted, setWanted] = useState(false)
+  return (
+    <Suspense fallback={<UserButton onClick={() => setWanted(true)} />}>
+      <LazyUserMenu defaultOpen={wanted} />
+    </Suspense>
+  )
+}
 
 const NAVIGATION = [
   {

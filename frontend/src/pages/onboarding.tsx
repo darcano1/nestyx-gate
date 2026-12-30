@@ -1,12 +1,13 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowRight, Download } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
-import { api, ApiError, download } from '@/api/client'
+import { api, ApiError } from '@/api/client'
 import { invalidate, queries } from '@/api/queries'
 import type { Overview, PolicyInput, Server } from '@/api/types'
 import { useCan } from '@/app/session'
+import { ClientSetup, TokenReveal } from '@/components/client-setup'
 import { ServerForm } from '@/components/server-form'
 import { TestButton, TestSummary, useServerTest } from '@/components/test-connection'
 import { Button } from '@/components/ui/button'
@@ -17,11 +18,9 @@ import { Notice } from '@/components/ui/notice'
 import { PageHeader } from '@/components/ui/page'
 import { QueryView } from '@/components/ui/state'
 import { Status, StatusGlyph } from '@/components/ui/status'
-import { Tabs } from '@/components/ui/tabs'
 import { toast } from '@/components/ui/toast'
 import { VpnImport } from '@/components/vpn-import'
 import { cn } from '@/lib/cn'
-import { useAction } from '@/lib/use-action'
 import { useForm } from '@/lib/use-form'
 import { lines, validators } from '@/lib/validate'
 
@@ -468,65 +467,17 @@ function AccessForm({
 
 function ClientStep({ issued, onNext, onNewToken }: { issued?: Issued; onNext: () => void; onNewToken: () => void }) {
   const { t } = useTranslation()
-  const configs = useQuery(queries.clientConfigs())
-  const certificate = useAction({ action: () => download('/api/ca.crt', 'nestyx-gate-ca.crt') })
   return (
     <div className="max-w-3xl space-y-8">
       <div>
         <h3 className="mb-2 text-md">{t('onboarding.client.token')}</h3>
         {issued ? (
-          <>
-            <Notice tone="warn" className="mb-3">
-              {t('onboarding.client.once', { agent: issued.agentName })}
-            </Notice>
-            <Tabs
-              label={t('onboarding.client.shell')}
-              tabs={[
-                {
-                  id: 'posix',
-                  label: 'Linux, macOS',
-                  content: <CodeBlock code={`export NESTYX_GATE_TOKEN='${issued.token}'`} label={t('onboarding.client.variable')} wrap />,
-                },
-                {
-                  id: 'powershell',
-                  label: 'PowerShell',
-                  content: <CodeBlock code={`$env:NESTYX_GATE_TOKEN = '${issued.token}'`} label={t('onboarding.client.variable')} wrap />,
-                },
-                { id: 'plain', label: t('onboarding.client.plain'), content: <CodeBlock code={issued.token} label={t('onboarding.client.token')} wrap /> },
-              ]}
-            />
-          </>
+          <TokenReveal token={issued.token} agentName={issued.agentName} />
         ) : (
           <Notice action={<Button onClick={onNewToken}>{t('onboarding.client.newToken')}</Button>}>{t('onboarding.client.gone')}</Notice>
         )}
       </div>
-      <div>
-        <h3 className="mb-1 text-md">{t('onboarding.client.certificate')}</h3>
-        <p className="mb-3 max-w-prose text-ink-2">{t('onboarding.client.certificateHint')}</p>
-        <Button busy={certificate.pending} onClick={() => certificate.start(undefined)} icon={<Download className="size-4" aria-hidden />}>
-          {t('onboarding.client.download')}
-        </Button>
-      </div>
-      <div>
-        <h3 className="mb-1 text-md">{t('onboarding.client.configure')}</h3>
-        <QueryView query={configs}>
-          {(data) => (
-            <Tabs
-              label={t('onboarding.client.configure')}
-              tabs={data.map((config) => ({
-                id: config.client,
-                label: config.title,
-                content: (
-                  <div className="space-y-3">
-                    <CodeBlock code={config.content} label={config.file ?? t('onboarding.client.terminal')} />
-                    <p className="max-w-prose text-ink-2">{config.note}</p>
-                  </div>
-                ),
-              }))}
-            />
-          )}
-        </QueryView>
-      </div>
+      <ClientSetup />
       <NextButton onClick={onNext}>{t('common.continue')}</NextButton>
     </div>
   )

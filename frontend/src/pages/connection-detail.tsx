@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Pencil, RotateCw, Trash2 } from 'lucide-react'
+import { Pencil, RotateCw, Trash2, Upload } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router'
@@ -15,7 +15,7 @@ import { Notice } from '@/components/ui/notice'
 import { PageHeader, Section, Split } from '@/components/ui/page'
 import { QueryView } from '@/components/ui/state'
 import { toast } from '@/components/ui/toast'
-import { FindingList, VpnFactList, VpnSettingsForm } from '@/components/vpn-import'
+import { FindingList, VpnFactList, VpnImport, VpnSettingsForm } from '@/components/vpn-import'
 import { VPN_KIND, VpnToggle } from '@/components/vpn-toggle'
 import { useAction } from '@/lib/use-action'
 
@@ -33,6 +33,7 @@ function Detail({ vpn, onDeleting }: { vpn: Vpn; onDeleting: (deleting: boolean)
   const navigate = useNavigate()
   const canDiagnose = useCan('operator')
   const [editing, setEditing] = useState(false)
+  const [replacing, setReplacing] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const remove = useAction({
     action: async () => {
@@ -69,6 +70,9 @@ function Detail({ vpn, onDeleting }: { vpn: Vpn; onDeleting: (deleting: boolean)
             <Can role="admin">
               <Button onClick={() => setEditing(true)} icon={<Pencil className="size-4" aria-hidden />}>
                 {t('common.edit')}
+              </Button>
+              <Button onClick={() => setReplacing(true)} icon={<Upload className="size-4" aria-hidden />}>
+                {t('vpn.replace.open')}
               </Button>
               <Button
                 variant="danger-outline"
@@ -164,6 +168,23 @@ function Detail({ vpn, onDeleting }: { vpn: Vpn; onDeleting: (deleting: boolean)
           onSaved={(saved) => {
             setEditing(false)
             toast.success(t('vpn.saved', { name: saved.name }))
+          }}
+        />
+      </SidePanel>
+      <SidePanel
+        open={replacing}
+        onOpenChange={setReplacing}
+        title={t('vpn.replace.title', { name: vpn.name })}
+        description={t('vpn.replace.description')}
+      >
+        <Notice tone="warn" className="mb-4">
+          {t('vpn.replace.warning')}
+        </Notice>
+        <VpnImport
+          replace={vpn}
+          onSaved={(saved) => {
+            setReplacing(false)
+            toast.success(t('vpn.replace.done', { name: saved.name }))
           }}
         />
       </SidePanel>

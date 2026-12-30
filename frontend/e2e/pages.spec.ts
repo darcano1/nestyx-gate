@@ -1,4 +1,4 @@
-import { expect, expectSound, seeded, signIn, test } from './support'
+import { expect, expectSound, find, seeded, signIn, test } from './support'
 
 /** Every page, in both themes, on the screen of the project (desktop and phone). */
 const PAGES = {
@@ -9,7 +9,28 @@ const PAGES = {
   '/servers/new': 'Add server',
   '/connections': 'Network connections',
   '/connections/new': 'Import VPN',
+  '/credentials': 'Credentials',
+  '/agents': 'AI agents',
+  '/policies': 'Access policies',
+  '/policies/new': 'Add policy',
+  '/workflows': 'Deployment workflows',
+  '/workflows/new': 'Add workflow',
+  '/sessions': 'Active sessions',
+  '/jobs': 'Jobs',
+  '/audit': 'Audit log',
+  '/settings': 'Settings',
+  '/settings/accounts': 'Settings',
+  '/settings/account': 'Settings',
+  '/settings/connection': 'Settings',
   '/onboarding': 'Set up',
+}
+/** The page of one item: its list, and the item. */
+const DETAILS = {
+  servers: 'web-01',
+  connections: 'Milan office',
+  agents: 'claude-code',
+  policies: 'Service operator',
+  workflows: 'Release storefront',
 }
 
 for (const colorScheme of ['light', 'dark'] as const) {
@@ -23,6 +44,15 @@ for (const colorScheme of ['light', 'dark'] as const) {
         await test.step(path, async () => {
           await page.goto(lab.dashboard + path)
           await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
+          await expect(page.getByText('Loading', { exact: true })).toHaveCount(0)
+          await expectSound(page)
+        })
+      }
+      for (const [kind, name] of Object.entries(DETAILS)) {
+        await test.step(name, async () => {
+          const item = await find(page, kind === 'connections' ? 'vpns' : kind, name)
+          await page.goto(`${lab.dashboard}/${kind}/${item.id}`)
+          await expect(page.getByRole('heading', { level: 1, name })).toBeVisible()
           await expect(page.getByText('Loading', { exact: true })).toHaveCount(0)
           await expectSound(page)
         })

@@ -1,18 +1,4 @@
-import type { Page } from '@playwright/test'
-import { api, callTool, dialog, expect, expectSound, file, seeded, signIn, test } from './support'
-
-interface Named {
-  id: string
-  name: string
-}
-
-const find = async (page: Page, kind: string, name: string) => {
-  const item = (await api<(Named & { alias?: string })[]>(page, 'GET', `/${kind}`)).find(
-    (x) => x.name === name || x.alias === name,
-  )
-  if (!item) throw new Error(`no ${name} in ${kind}`)
-  return item
-}
+import { api, callTool, dialog, expect, expectSound, file, find, seeded, signIn, test } from './support'
 
 test.describe('approvals', () => {
   test('a waiting request appears by itself, is approved once and then runs', async ({ page, request }) => {

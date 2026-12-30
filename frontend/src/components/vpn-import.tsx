@@ -10,12 +10,14 @@ import { useForm } from '@/lib/use-form'
 import { validators } from '@/lib/validate'
 import { IconButton, Button } from './ui/button'
 import { KeyValueList, Mono, Time } from './ui/data'
+import { ConfirmDialog } from './ui/dialog'
 import { Field, FormError } from './ui/field'
 import { FileText, type TextFile } from './ui/file-text'
 import { Checkbox, Input, PasswordInput, Select, Textarea } from './ui/input'
 import { Notice } from './ui/notice'
 import { TagInput } from './ui/multi-select'
 import { Status, type Tone } from './ui/status'
+import { toast } from './ui/toast'
 
 type Kind = VpnInput['kind']
 interface Source {
@@ -100,9 +102,18 @@ export function VpnFactList({ facts }: { facts: VpnFacts }) {
 }
 
 /** Import in two steps: the gateway checks the file, then the details are filled in and saved. */
-export function VpnImport({ onSaved, secondary }: { onSaved: (vpn: Vpn) => void; secondary?: ReactNode }) {
+export function VpnImport({
+  onSaved,
+  secondary,
+  replace,
+}: {
+  onSaved: (vpn: Vpn) => void
+  secondary?: ReactNode
+  /** Replace the configuration of this connection instead of adding one. */
+  replace?: Vpn
+}) {
   const { t } = useTranslation()
-  const [source, setSource] = useState<Source>({ kind: 'wireguard', text: '', attachments: {} })
+  const [source, setSource] = useState<Source>({ kind: replace?.kind ?? 'wireguard', text: '', attachments: {} })
   const [suggested, setSuggested] = useState('')
   const [result, setResult] = useState<VpnValidation>()
   const [failure, setFailure] = useState<string>()
@@ -117,7 +128,9 @@ export function VpnImport({ onSaved, secondary }: { onSaved: (vpn: Vpn) => void;
       if (validation) setResult(validation)
     },
   })
-  const change = (next: Source, checkNow = false) => {
+  const change = (wanted: Source, checkNow = false) => {
+    // A replacement must be of the same kind; the check then says what does not fit.
+    const next = replace ? { ...wanted, kind: replace.kind } : wanted
     setSource(next)
     setResult(undefined)
     setFailure(undefined)
@@ -169,7 +182,7 @@ export function VpnImport({ onSaved, secondary }: { onSaved: (vpn: Vpn) => void;
         <div className="flex flex-wrap items-end gap-3">
           <Field label={t('vpn.kind')} className="w-44">
             {(props) => (
-              <Select {...props} value={source.kind} onChange={(event) => change({ ...source, kind: event.target.value as Kind })}>
+              <Select {...props} value={source.kind} disabled={replace !== undefined} onChange={(event) => change({ ...source, kind: event.target.value as Kind })}>
                 <option value="wireguard">WireGuard</option>
                 <option value="openvpn">OpenVPN</option>
               </Select>
@@ -205,9 +218,12 @@ export function VpnImport({ onSaved, secondary }: { onSaved: (vpn: Vpn) => void;
         )}
       </div>
 
-      {result?.ok && (
-        <VpnDetails source={source} facts={result.public} name={suggested} onSaved={onSaved} secondary={secondary} />
-      )}
+      {result?.ok &&
+        (replace ? (
+          <VpnReplacement vpn={replace} source={source} facts={result.public} onSaved={onSaved} />
+        ) : (
+          <VpnDetails source={source} facts={result.public} name={suggested} onSaved={onSaved} secondary={secondary} />
+        ))}
     </div>
   )
 }
@@ -298,6 +314,86 @@ function VpnDetails({
   )
 }
 
+/** The login the new file needs, then a last question before the old configuration is erased. */
+function VpnReplacement({
+  vpn,
+  source,
+  facts,
+  onSaved,
+}: {
+  vpn: Vpn
+  source: Source
+  facts: VpnFacts
+  onSaved: (vpn: Vpn) => void
+}) {
+  const { t } = useTranslation()
+  const client = useQueryClient()
+  const [confirming, setConfirming] = useState(false)
+  const form = useForm({
+    initial: { username: '', password: '', key_passphrase: '' },
+    validate: (values) => ({
+      username: facts.needs_login ? validators(t).required(values.username) : undefined,
+      password: facts.needs_login && !values.password ? t('validation.required') : undefined,
+      key_passphrase: facts.needs_key_passphrase && !values.key_passphrase ? t('validation.required') : undefined,
+    }),
+    onSubmit: () => {
+      setConfirming(true)
+      return Promise.resolve()
+    },
+  })
+  const replace = async () => {
+    const { username, password, key_passphrase } = form.values
+    try {
+      const saved = await api.put('/api/vpns/{vpn_id}/configuration', {
+        path: { vpn_id: vpn.id },
+        body: {
+          ...source,
+          username: username || null,
+          password: password || null,
+          key_passphrase: key_passphrase || null,
+        },
+      })
+      await invalidate(client, 'vpns', 'servers', 'overview')
+      onSaved(saved)
+    } catch (error) {
+      toast.error(error)
+      throw error
+    }
+  }
+  return (
+    <form {...form.formProps} className="space-y-4 border-t border-line pt-6">
+      {facts.needs_login && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label={t('vpn.username')} error={form.error('username')} required>
+            {(props) => <Input {...props} {...form.input('username')} autoCapitalize="none" spellCheck={false} />}
+          </Field>
+          <Field label={t('vpn.password')} error={form.error('password')} required>
+            {(props) => <PasswordInput {...props} {...form.input('password')} autoComplete="new-password" />}
+          </Field>
+        </div>
+      )}
+      {facts.needs_key_passphrase && (
+        <Field label={t('vpn.keyPassphrase')} hint={t('vpn.keyPassphraseHint')} error={form.error('key_passphrase')} required>
+          {(props) => <PasswordInput {...props} {...form.input('key_passphrase')} autoComplete="new-password" />}
+        </Field>
+      )}
+      <p className="text-ink-2">{t('vpn.import.writeOnly')}</p>
+      <FormError message={form.formError} />
+      <Button type="submit" variant="danger-outline">
+        {t('vpn.replace.action')}
+      </Button>
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={t('vpn.replace.confirmTitle', { name: vpn.name })}
+        description={t('vpn.replace.warning')}
+        action={t('vpn.replace.action')}
+        onConfirm={replace}
+      />
+    </form>
+  )
+}
+
 interface Lifecycle {
   dns: string[]
   idle_timeout: string
@@ -347,7 +443,7 @@ function LifecycleFields({
   )
 }
 
-/** Settings around a VPN. The configuration itself cannot be changed: import it again instead. */
+/** Settings around a VPN. The configuration itself is replaced as a whole, see VpnImport. */
 export function VpnSettingsForm({ id, vpn, onSaved }: { id: string; vpn: Vpn; onSaved: (vpn: Vpn) => void }) {
   const { t } = useTranslation()
   const client = useQueryClient()

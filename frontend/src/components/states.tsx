@@ -25,8 +25,13 @@ const EXECUTION: Record<Execution['state'], Tone> = {
   cancelled: 'idle',
   lost: 'warn',
 }
-export function ExecutionStatus({ state }: { state: Execution['state'] }) {
+/** A stop was asked and the server has not confirmed it yet: still 'running' for the API. */
+export const isStopping = (execution: Execution) => execution.state === 'running' && Boolean(execution.stop_requested)
+
+export function ExecutionStatus({ execution }: { execution: Execution }) {
   const { t } = useTranslation()
+  const { state } = execution
+  if (isStopping(execution)) return <Status tone="warn">{t('execution.state.stopping')}</Status>
   return <Status tone={EXECUTION[state]}>{t(`execution.state.${state}`)}</Status>
 }
 

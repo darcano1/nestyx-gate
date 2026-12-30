@@ -66,8 +66,10 @@ test('from the setup token to the first call of an agent', async ({ page, reques
     await page.getByLabel('Access policy').selectOption({ label: 'New policy: only commands I list' })
     await page.getByLabel('Allowed commands').fill('uptime\nid; rm -rf /')
     await page.getByRole('button', { name: 'Grant access and create token' }).click()
-    await expect(page.getByRole('heading', { name: 'Decide what the agent may do' })).toBeVisible()
+    await expect(page.getByText(/commands run without a shell/)).toBeVisible()
     await page.getByLabel('Allowed commands').fill('uptime\nsystemctl status {word}')
+    // The safe choice is the default.
+    await expect(page.getByLabel('Ask me before each command')).toBeChecked()
     await page.getByRole('button', { name: 'Grant access and create token' }).click()
   })
 
@@ -83,7 +85,14 @@ test('from the setup token to the first call of an agent', async ({ page, reques
     await callTool(request, lab, token, 'list_servers')
     await expect(page.getByText('claude-code is working through the gateway')).toBeVisible()
     await expectSound(page)
-    const run = await callTool(request, lab, token, 'execute_command', { server: 'site-app', command: 'uptime' })
+    const command = { server: 'site-app', command: 'uptime' }
+    const asked = await callTool(request, lab, token, 'execute_command', command)
+    expect(asked.status).toBe('approval_required')
+    await page.getByRole('link', { name: /^Approvals/ }).click()
+    await page.getByRole('button', { name: 'Approve once' }).click()
+    await expect(page.getByText('Approved. claude-code can go ahead.').first()).toBeVisible()
+    const { approval_id } = asked
+    const run = await callTool(request, lab, token, 'execute_command', { ...command, approval_id })
     expect(run.stdout).toContain('load average')
     const refused = await callTool(request, lab, token, 'execute_command', { server: 'site-app', command: 'id' })
     expect(refused.error?.code).toBe('command_not_allowed')

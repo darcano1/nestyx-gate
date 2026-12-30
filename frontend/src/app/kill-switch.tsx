@@ -61,8 +61,9 @@ function StopForm({ onDone }: { onDone: () => void }) {
       const result: KillSwitchResult = await api.post('/api/kill-switch', { body: { active: true, reason } })
       await invalidate(client, 'overview', 'audit', 'executions')
       // An error toast stays until it is dismissed: this must not be missed.
-      if (result.worker_reached === false) toast.error(t('killSwitch.workerMissing'))
+      if (!result.worker_reached) toast.error(t('killSwitch.workerMissing'))
       else toast.success(t('killSwitch.stoppedToast'))
+      if (result.unconfirmed > 0) toast.error(t('killSwitch.unconfirmed', { count: result.unconfirmed }))
       onDone()
     },
   })

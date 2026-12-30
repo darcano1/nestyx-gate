@@ -4,10 +4,12 @@ import { api } from '@/api/client'
 import type { Execution } from '@/api/types'
 import { useCan } from '@/app/session'
 import { useAction } from '@/lib/use-action'
-import { ExecutionStatus } from './states'
+import { ExecutionOutputView } from './execution-output'
+import { ExecutionStatus, isStopping } from './states'
 import { Button } from './ui/button'
 import { CodeBlock, Duration, Elapsed, KeyValueList, Time } from './ui/data'
 import { SidePanel } from './ui/dialog'
+import { Notice } from './ui/notice'
 import { DataTable, RowControl, type Column } from './ui/table'
 
 /** Stops one operation. For operators; hidden from everyone else and once it has finished. */
@@ -19,7 +21,7 @@ export function StopExecution({ execution }: { execution: Execution }) {
     success: t('execution.stopped'),
     refresh: ['executions', 'overview', 'agents'],
   })
-  if (!canStop || execution.state !== 'running') return null
+  if (!canStop || execution.state !== 'running' || isStopping(execution)) return null
   return (
     <Button variant="danger-outline" busy={stop.pending} onClick={() => stop.start(undefined)}>
       {t('execution.stop')}
@@ -32,10 +34,13 @@ export function ExecutionTable({
   label,
   executions,
   hideServer,
+  onSelect,
 }: {
   label: string
   executions: Execution[]
   hideServer?: boolean
+  /** The page opens the details itself, for example to keep the choice in the address. */
+  onSelect?: (id: string) => void
 }) {
   const { t } = useTranslation()
   const [openId, setOpenId] = useState<string>()
@@ -51,7 +56,7 @@ export function ExecutionTable({
       cell: (row) => (
         <button
           type="button"
-          onClick={() => setOpenId(row.id)}
+          onClick={() => (onSelect ?? setOpenId)(row.id)}
           className="block max-w-full truncate text-left font-mono text-sm after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-accent"
         >
           {row.title || row.command}
@@ -60,7 +65,7 @@ export function ExecutionTable({
     },
     { id: 'agent', header: t('execution.agent'), short: true, cell: (row) => row.agent_name },
     !hideServer && { id: 'server', header: t('execution.server'), short: true, cell: (row) => row.server_alias },
-    { id: 'state', header: t('execution.status'), cell: (row) => <ExecutionStatus state={row.state} /> },
+    { id: 'state', header: t('execution.status'), cell: (row) => <ExecutionStatus execution={row} /> },
     {
       id: 'time',
       header: t('execution.started'),
@@ -91,25 +96,50 @@ export function ExecutionTable({
         rowKey={(row) => row.id}
       />
       {last && (
-        <SidePanel
-          open={open !== undefined}
-          onOpenChange={() => setOpenId(undefined)}
-          title={t(`execution.kinds.${last.kind}`)}
-          description={<ExecutionStatus state={last.state} />}
-          footer={last.state === 'running' ? <StopExecution execution={last} /> : undefined}
-        >
-          <ExecutionFacts execution={last} />
-        </SidePanel>
+        <ExecutionPanel execution={last} open={open !== undefined} onClose={() => setOpenId(undefined)} />
       )}
     </>
   )
 }
 
-export function ExecutionFacts({ execution }: { execution: Execution }) {
+/** Facts and output of one operation, beside the list it was chosen from. */
+export function ExecutionPanel({
+  execution,
+  open,
+  onClose,
+}: {
+  execution: Execution
+  open: boolean
+  onClose: () => void
+}) {
   const { t } = useTranslation()
   return (
+    <SidePanel
+      open={open}
+      onOpenChange={onClose}
+      title={t(`execution.kinds.${execution.kind}`)}
+      description={<ExecutionStatus execution={execution} />}
+      footer={execution.state === 'running' && !isStopping(execution) ? <StopExecution execution={execution} /> : undefined}
+    >
+      <ExecutionFacts execution={execution} />
+      <div className="mt-6">
+        <ExecutionOutputView key={execution.id} execution={execution} />
+      </div>
+    </SidePanel>
+  )
+}
+
+export function ExecutionFacts({ execution }: { execution: Execution }) {
+  const { t } = useTranslation()
+  // Codes this dashboard has no words for are shown as they are.
+  const reason = (code: string) =>
+    code.startsWith('signal_')
+      ? t('execution.reasons.signal', { signal: code.slice('signal_'.length) })
+      : t(`execution.reasons.${code}` as 'execution.reason', { defaultValue: code })
+  return (
     <div className="space-y-5">
-      <CodeBlock code={execution.command} label={t('execution.request')} wrap />
+      {isStopping(execution) && <Notice tone="warn">{t('execution.stoppingHint')}</Notice>}
+      {execution.command.trim() && <CodeBlock code={execution.command} label={t('execution.request')} wrap />}
       <KeyValueList
         items={[
           [t('execution.agent'), execution.agent_name],
@@ -125,7 +155,7 @@ export function ExecutionFacts({ execution }: { execution: Execution }) {
           ],
           [t('execution.timeout'), <Duration key="timeout" seconds={execution.timeout} />],
           [t('execution.exitCode'), execution.exit_code === null ? null : String(execution.exit_code)],
-          [t('execution.reason'), execution.reason],
+          [t('execution.reason'), execution.reason && reason(execution.reason)],
           [t('execution.id'), execution.id],
         ]}
       />

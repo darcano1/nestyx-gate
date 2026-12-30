@@ -12,13 +12,15 @@ export function Dropdown({
   trigger,
   children,
   align = 'end',
+  defaultOpen,
 }: {
   trigger: ReactNode
   children: ReactNode
   align?: 'start' | 'end'
+  defaultOpen?: boolean
 }) {
   return (
-    <Menu.Root modal={false}>
+    <Menu.Root modal={false} defaultOpen={defaultOpen}>
       <Menu.Trigger asChild>{trigger}</Menu.Trigger>
       <Menu.Portal>
         <Menu.Content align={align} sideOffset={6} collisionPadding={8} className={cn(surface, 'min-w-52')}>

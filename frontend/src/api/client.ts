@@ -41,8 +41,9 @@ export function connectClient(handlers: { signedOut: () => void; askForPassword:
 }
 
 function errorFrom(status: number, body: unknown): ApiError {
-  const error = (body as { error?: { code?: string; message?: string; fields?: ApiError['fields'] } } | null)?.error
-  if (error?.code && error.message) return new ApiError(error.code, error.message, status, error.fields)
+  type Sent = { code?: string; message?: string; details?: { fields?: ApiError['fields'] } }
+  const error = (body as { error?: Sent } | null)?.error
+  if (error?.code && error.message) return new ApiError(error.code, error.message, status, error.details?.fields)
   return new ApiError('bad_response', `The gateway sent an unexpected answer (HTTP ${status}).`, status)
 }
 
@@ -111,8 +112,8 @@ async function request(
 }
 
 /** Saves a file the API produces (CA certificate, audit export). Errors are ApiErrors as usual. */
-export async function download(path: '/api/ca.crt' | '/api/audit/export.csv', name: string) {
-  const response = await fetch(path, { credentials: 'same-origin' })
+export async function download(path: '/api/ca.crt' | '/api/audit/export.csv', name: string, query = '') {
+  const response = await fetch(query ? `${path}?${query}` : path, { credentials: 'same-origin' })
   if (!response.ok) throw errorFrom(response.status, await response.json().catch(() => null))
   const url = URL.createObjectURL(await response.blob())
   const link = document.createElement('a')

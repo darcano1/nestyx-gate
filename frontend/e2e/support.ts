@@ -74,6 +74,14 @@ export async function api<T>(page: Page, method: string, path: string, body?: un
   return JSON.parse(answer.text) as T
 }
 
+/** One item of a list of the API by its name or alias. */
+export async function find(page: Page, kind: string, name: string) {
+  const items = await api<{ id: string; name: string; alias?: string }[]>(page, 'GET', `/${kind}`)
+  const item = items.find((x) => x.name === name || x.alias === name)
+  if (!item) throw new Error(`no ${name} in ${kind}`)
+  return item
+}
+
 export async function signIn(page: Page, lab: Lab, user = lab.admin) {
   await page.goto(`${lab.dashboard}/login`)
   await page.getByLabel('User name').fill(user.username)

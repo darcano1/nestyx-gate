@@ -7,13 +7,14 @@ import { setTheme, useTheme } from './theme'
 import { UserButton } from './user-button'
 
 /** Account, appearance and language. Loaded after the shell: the menu library is 20 kB. */
-export default function UserMenu() {
+export default function UserMenu({ defaultOpen }: { defaultOpen?: boolean }) {
   const { t, i18n } = useTranslation()
   const me = useMe()
   const theme = useTheme()
   const signOut = useSignOut()
   return (
     <Dropdown
+      defaultOpen={defaultOpen}
       trigger={
         <UserButton />
       }

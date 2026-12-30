@@ -29,11 +29,15 @@ export type VpnState = Schemas['VpnStatus']['state']
 export type VpnValidation = Schemas['VpnValidation']
 export type Workflow = Schemas['WorkflowOut']
 
-/** Until openapi.json has it: whether the execution worker was there to end running work. */
-export interface KillSwitchResult {
-  ok: boolean
-  worker_reached?: boolean
-}
+export type AgentToken = Schemas['TokenOut']
+export type AuditCheck = Schemas['AuditCheck']
+export type EffectiveAccess = Schemas['EffectiveAccess']
+export type ExecutionOutput = Schemas['ExecutionOutput']
+export type KillSwitchResult = Schemas['KillSwitchOut']
+export type Parameter = Schemas['Parameter']
+export type Step = Schemas['Step']
+export type User = Schemas['UserOut']
+export type WorkflowInput = Schemas['WorkflowInput']
 
 export type Mode = Policy['mode']
 export type Role = Me['role']

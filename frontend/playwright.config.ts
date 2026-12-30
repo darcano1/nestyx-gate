@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 
 /**
- * These tests drive real gateways with real SSH and VPN servers behind them; nothing is mocked.
+ * These tests drive real gateways with real SSH and VPN servers behind them.
  * `npm run e2e:lab` starts them on Linux. To use running ones, set NESTYX_GATE_LAB and
  * NESTYX_GATE_EMPTY_LAB to their lab.json and run `npm run e2e`.
  */
