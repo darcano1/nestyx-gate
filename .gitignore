@@ -1,0 +1,40 @@
+# local work
+.scratch/
+.venv/
+*.local
+.env
+.env.*
+
+# python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# node
+node_modules/
+frontend/dist/
+frontend/test-results/
+frontend/playwright-report/
+
+# build output
+/dist/
+/build/
+
+# never commit runtime state
+*.db
+*.db-wal
+*.db-shm
+*.key
+*.pem
+*.ovpn
+*.ngbak
+
+# editors
+.idea/
+.vscode/
+.DS_Store
