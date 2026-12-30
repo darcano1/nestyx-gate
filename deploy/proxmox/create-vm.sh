@@ -154,11 +154,12 @@ main() {
     run qm set "$CTID" --scsi1 none,media=cdrom
     run rm -f -- "$iso_path"
 
+    release_marker VM
     cat <<EOF
 
 VM $CTID is ready. Open https://<vm-address>:8443
   Address:      qm guest cmd $CTID network-get-interfaces
-  Setup token:  qm guest exec $CTID -- nestyx-gate setup-token
+  Setup token:  qm guest exec $CTID -- /usr/local/bin/nestyx-gate setup-token
 EOF
 }
 

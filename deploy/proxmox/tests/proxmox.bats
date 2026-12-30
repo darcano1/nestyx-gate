@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 # shellcheck disable=SC2016,SC2094 # fake command bodies are quoted on purpose
 # Proxmox installers against fake pve commands that record every call.
-# These tests say nothing about behaviour on a real Proxmox node.
+# docs/STATUS.md says what was tried on a real node.
 
 setup() {
     PROXMOX="$BATS_TEST_DIRNAME/.."
@@ -125,6 +125,8 @@ existing_untouched() {
     called "qm resize 101 scsi0 12G"
     called "qm start 101"
     called "qm set 101 --scsi1 none,media=cdrom"
+    called "qm set 101 --description Nestyx Gate (VM)."
+    [[ "$output" == *"qm guest exec 101 -- /usr/local/bin/nestyx-gate setup-token"* ]]
     not_called "destroy"
     [ -z "$(ls "$T/iso")" ]
     [ -z "$(ls "$T/tmp")" ]
@@ -147,6 +149,8 @@ existing_untouched() {
     called "--dev0 /dev/net/tun,mode=0666"
     called "pveam download local debian-13-standard_13.1-2_amd64.tar.zst"
     called "install.sh install"
+    called "pct set 101 --description Nestyx Gate (unprivileged container)."
+    [[ "$output" == *"pct exec 101 -- /usr/local/bin/nestyx-gate setup-token"* ]]
     not_called "destroy"
     not_called "modprobe"
     existing_untouched
@@ -205,6 +209,13 @@ existing_untouched() {
     [ "$status" -ne 0 ]
     called "qm destroy 101"
     existing_untouched
+}
+
+@test "a finished guest survives when only its description cannot be changed" {
+    FAKE_FAIL="--description Nestyx" vm
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"the guest itself is ready"* ]]
+    not_called "destroy"
 }
 
 @test "LXC: failed capability probe is rolled back, template download undone" {

@@ -140,11 +140,13 @@ main() {
     run pct exec "$CTID" -- "/root/nestyx-release/$RELEASE_DIR/install.sh" install
     run pct exec "$CTID" -- rm -rf /root/nestyx-release
 
+    release_marker "unprivileged container"
+    # 'pct exec' does not search /usr/local/bin.
     cat <<EOF
 
 Container $CTID is ready. Open https://<container-address>:8443
   Address:      pct exec $CTID -- ip -4 addr show eth0
-  Setup token:  pct exec $CTID -- nestyx-gate setup-token
+  Setup token:  pct exec $CTID -- /usr/local/bin/nestyx-gate setup-token
 EOF
 }
 

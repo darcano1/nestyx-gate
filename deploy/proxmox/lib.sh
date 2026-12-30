@@ -7,7 +7,8 @@
 # guest is destroyed only if its configuration carries this run's random token.
 
 SYSFS="${NESTYX_SYSFS:-/sys}"
-WAIT_SECONDS="${NESTYX_WAIT_SECONDS:-900}"
+# An installation takes some minutes, on a slow disk more than ten.
+WAIT_SECONDS="${NESTYX_WAIT_SECONDS:-1800}"
 POLL_SECONDS="${NESTYX_POLL_SECONDS:-5}"
 
 CTID="" HOSTNAME_="nestyx-gate" STORAGE="" CORES=2 MEMORY=2048 DISK=12 BRIDGE="vmbr0"
@@ -264,6 +265,12 @@ destroy_own_guest() {
     warn "Removing guest $CTID created by this run."
     "$KIND" stop "$CTID" >/dev/null 2>&1 || true
     run "$KIND" destroy "$CTID" || warn "Could not destroy guest $CTID; remove it manually."
+}
+
+# The run succeeded: replace its marker with something for people to read.
+release_marker() { # kind of guest
+    run "$KIND" set "$CTID" --description "Nestyx Gate ($1). Dashboard on port 8443, MCP on port 8444." ||
+        warn "Could not change the description of guest $CTID; the guest itself is ready."
 }
 
 cleanup() {

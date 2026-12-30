@@ -1,10 +1,9 @@
 # Proxmox VE
 
-> **Not tested on Proxmox.** The scripts are tested against simulated `qm`,
-> `pct`, `pvesm`, `pvesh` and `pveam` commands only. No VM or container has been
-> created on a real node. Run with `--dry-run` first and read the output.
-
-For Proxmox VE 8.4 or 9 on amd64 nodes.
+For Proxmox VE 8.4 or 9 on amd64 nodes. Tested on a single node with Proxmox VE
+9.3 and `local-lvm` storage; see [Status](STATUS.md) for the details. 8.4, clusters,
+VLAN tags and other storage types are not tested. `--dry-run` prints every command
+and changes nothing.
 
 | | VM (`create-vm.sh`, recommended) | LXC (`create-lxc.sh`) |
 | --- | --- | --- |
@@ -53,11 +52,23 @@ the guest agent and system packages.
 
 ```bash
 qm guest cmd 210 network-get-interfaces     # address
-qm guest exec 210 -- nestyx-gate setup-token
+qm guest exec 210 -- /usr/local/bin/nestyx-gate setup-token
 ```
 
 The VM has no password login. Use your SSH key (user `debian`) or the guest
 agent.
+
+## Names and addresses
+
+The gateway answers only to the names and addresses in its certificate: the host
+name and the address the guest had during the installation. With DHCP, reserve that
+address in your router, or use a static `--ip`. To use a DNS name, or after the
+address changed, run in the guest with *all* names you use:
+
+```bash
+nestyx-gate tls renew --host gate.example.com --host 192.0.2.10
+systemctl restart nestyx-gate.target
+```
 
 ## Create an LXC container
 
@@ -82,6 +93,11 @@ printf '%s\n' wireguard nft_ct tun > /etc/modules-load.d/nestyx-gate.conf
 Before installing, the script checks inside the container that a network
 namespace, a WireGuard link, a TUN device and nftables rules can be created, and
 removes the container if they cannot.
+
+```bash
+pct exec 220 -- ip -4 addr show eth0
+pct exec 220 -- /usr/local/bin/nestyx-gate setup-token
+```
 
 ## Failures
 
