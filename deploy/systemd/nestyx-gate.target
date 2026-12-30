@@ -1,0 +1,7 @@
+[Unit]
+Description=Nestyx Gate (all processes)
+Documentation=https://github.com/darcano1/nestyx-gate/tree/main/docs
+Wants=nestyx-gate-netd.service nestyx-gate-executor.service nestyx-gate-control.service nestyx-gate-mcp.service
+
+[Install]
+WantedBy=multi-user.target

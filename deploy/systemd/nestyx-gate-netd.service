@@ -1,0 +1,50 @@
+[Unit]
+Description=Nestyx Gate netd (privileged tunnel helper)
+Documentation=https://github.com/darcano1/nestyx-gate/tree/main/docs
+PartOf=nestyx-gate.target
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=root
+Group=root
+ExecStart=/opt/nestyx-gate/current/venv/bin/nestyx-gate serve netd
+Restart=on-failure
+RestartSec=3
+KillMode=control-group
+Environment=PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+RuntimeDirectory=nestyx-gate-netd
+RuntimeDirectoryMode=0755
+
+# Privileges: exactly what namespaces, links, nftables and dropping openvpn need
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_SYS_ADMIN CAP_SETUID CAP_SETGID CAP_KILL
+AmbientCapabilities=
+DevicePolicy=closed
+DeviceAllow=/dev/net/tun rw
+RestrictNamespaces=net
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+SystemCallFilter=@system-service
+SystemCallFilter=setns unshare
+# PrivateDevices is off on purpose: netd and openvpn need /dev/net/tun.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectControlGroups=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+KeyringMode=private
+SystemCallArchitectures=native
+SystemCallErrorNumber=EPERM
+UMask=0077
+
+[Install]
+WantedBy=nestyx-gate.target

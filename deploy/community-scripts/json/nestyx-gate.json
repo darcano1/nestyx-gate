@@ -1,0 +1,45 @@
+{
+  "name": "Nestyx Gate",
+  "slug": "nestyx-gate",
+  "categories": [0],
+  "date_created": "2026-12-30",
+  "type": "ct",
+  "platforms": ["pve"],
+  "architectures": ["amd64"],
+  "updateable": true,
+  "privileged": false,
+  "interface_port": 8443,
+  "documentation": "https://github.com/darcano1/nestyx-gate/tree/main/docs",
+  "website": "https://github.com/darcano1/nestyx-gate",
+  "repository": "https://github.com/darcano1/nestyx-gate",
+  "logo": "",
+  "description": "Nestyx Gate is a self-hosted infrastructure access gateway that lets AI agents operate remote servers without holding their credentials, VPN configurations or the authority to widen their own access.",
+  "install_methods": [
+    {
+      "type": "default",
+      "script": "ct/nestyx-gate.sh",
+      "config_path": "/etc/nestyx-gate/gate.toml",
+      "resources": {
+        "cpu": 2,
+        "ram": 2048,
+        "hdd": 12,
+        "os": "Debian",
+        "version": "13"
+      }
+    }
+  ],
+  "default_credentials": {
+    "username": null,
+    "password": null
+  },
+  "notes": [
+    {
+      "text": "Create the first administrator with the one-time token from `nestyx-gate setup-token`.",
+      "type": "info"
+    },
+    {
+      "text": "The wireguard and nft_ct kernel modules must be loaded on the Proxmox host.",
+      "type": "warning"
+    }
+  ]
+}

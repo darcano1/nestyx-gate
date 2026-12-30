@@ -1,0 +1,122 @@
+# Optional deployment. Weaker isolation than the VM install and UNTESTED.
+# From an extracted release directory:
+#   NESTYX_HOST=gate.example.com docker compose -f docker/compose.yaml up -d --build
+name: nestyx-gate
+
+x-common: &common
+  image: nestyx-gate:local
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: [/tmp]
+  depends_on:
+    init:
+      condition: service_completed_successfully
+
+services:
+  # One-shot: creates config, keys, certificate and databases, then hands each
+  # file to the only process that may read it.
+  init:
+    image: nestyx-gate:local
+    build:
+      context: ${NESTYX_BUILD_CONTEXT:-..}
+      dockerfile: ${NESTYX_DOCKERFILE:-docker/Dockerfile}
+    user: "0:0"
+    network_mode: none
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    # CHOWN/FOWNER to assign files, DAC_OVERRIDE to write into the 0700 state dirs.
+    cap_add: [CHOWN, FOWNER, DAC_OVERRIDE]
+    security_opt: ["no-new-privileges:true"]
+    entrypoint: [/bin/sh, -euc]
+    command:
+      - |
+        nestyx-gate init --host "$$NESTYX_HOST"
+        nestyx-gate migrate
+        chown -R 10001:10001 /var/lib/nestyx-gate/control
+        chown -R 10003:10003 /var/lib/nestyx-gate/executor
+        chown 10003:10003 /etc/nestyx-gate/master.key
+        chmod 0400 /etc/nestyx-gate/master.key
+        chown -R 0:10010 /etc/nestyx-gate/tls
+        chmod 0750 /etc/nestyx-gate/tls
+        find /etc/nestyx-gate/tls -type f -exec chmod 0640 {} +
+    environment:
+      NESTYX_HOST: ${NESTYX_HOST:?set NESTYX_HOST to the name or address clients use}
+    volumes:
+      - config:/etc/nestyx-gate
+      - control-state:/var/lib/nestyx-gate/control
+      - executor-state:/var/lib/nestyx-gate/executor
+
+  netd:
+    <<: *common
+    command: [serve, netd]
+    user: "0:0"
+    # NET_ADMIN  create links, addresses, routes, nftables rules
+    # SYS_ADMIN  unshare() and setns() for tunnel network namespaces
+    # SETUID/SETGID  start openvpn as the unprivileged nestyx-ovpn user
+    # KILL       stop that openvpn process, which runs under another uid
+    cap_add: [NET_ADMIN, SYS_ADMIN, SETUID, SETGID, KILL]
+    devices: [/dev/net/tun:/dev/net/tun]
+    volumes:
+      - config:/etc/nestyx-gate:ro
+      - run-netd:/run/nestyx-gate-netd
+    healthcheck:
+      test: [CMD, test, -S, /run/nestyx-gate-netd/netd.sock]
+
+  executor:
+    <<: *common
+    command: [serve, executor]
+    user: "10003:10003"
+    volumes:
+      - config:/etc/nestyx-gate:ro
+      - executor-state:/var/lib/nestyx-gate/executor
+      - run-executor:/run/nestyx-gate-executor
+      - run-netd:/run/nestyx-gate-netd:ro
+    healthcheck:
+      test: [CMD, test, -S, /run/nestyx-gate-executor/executor.sock]
+
+  control:
+    <<: *common
+    command: [serve, control]
+    user: "10001:10001"
+    group_add: ["10010"]
+    ports: ["8443:8443"]
+    volumes:
+      - config:/etc/nestyx-gate:ro
+      - control-state:/var/lib/nestyx-gate/control
+      - run-control:/run/nestyx-gate-control
+      - run-executor:/run/nestyx-gate-executor:ro
+    healthcheck:
+      test: &healthz_control
+        - CMD
+        - python3
+        - -I
+        - -c
+        - "import ssl,urllib.request as u; u.urlopen('https://127.0.0.1:8443/healthz', context=ssl._create_unverified_context(), timeout=3)"
+
+  mcp:
+    <<: *common
+    command: [serve, mcp]
+    user: "10002:10002"
+    group_add: ["10010"]
+    ports: ["8444:8444"]
+    volumes:
+      - config:/etc/nestyx-gate:ro
+      - run-control:/run/nestyx-gate-control:ro
+    healthcheck:
+      test:
+        - CMD
+        - python3
+        - -I
+        - -c
+        - "import ssl,urllib.request as u; u.urlopen('https://127.0.0.1:8444/healthz', context=ssl._create_unverified_context(), timeout=3)"
+
+volumes:
+  config:
+  control-state:
+  executor-state:
+  run-control:
+  run-executor:
+  run-netd:

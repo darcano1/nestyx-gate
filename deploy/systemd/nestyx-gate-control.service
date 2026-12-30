@@ -1,0 +1,52 @@
+[Unit]
+Description=Nestyx Gate control (dashboard and policy)
+Documentation=https://github.com/darcano1/nestyx-gate/tree/main/docs
+PartOf=nestyx-gate.target
+After=network-online.target nestyx-gate-executor.service
+Wants=network-online.target nestyx-gate-executor.service
+
+[Service]
+Type=exec
+User=nestyx-control
+Group=nestyx-control
+SupplementaryGroups=nestyx-tls
+ExecStart=/opt/nestyx-gate/current/venv/bin/nestyx-gate serve control
+Restart=on-failure
+RestartSec=3
+Environment=PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+RuntimeDirectory=nestyx-gate-control
+RuntimeDirectoryMode=0755
+StateDirectory=nestyx-gate/control
+StateDirectoryMode=0700
+
+# Sandbox
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectControlGroups=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+KeyringMode=private
+SystemCallArchitectures=native
+SystemCallErrorNumber=EPERM
+UMask=0077
+PrivateDevices=yes
+ProtectProc=invisible
+RemoveIPC=yes
+RestrictNamespaces=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+CapabilityBoundingSet=
+AmbientCapabilities=
+
+[Install]
+WantedBy=nestyx-gate.target

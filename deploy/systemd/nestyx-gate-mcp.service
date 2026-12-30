@@ -1,0 +1,48 @@
+[Unit]
+Description=Nestyx Gate MCP endpoint
+Documentation=https://github.com/darcano1/nestyx-gate/tree/main/docs
+PartOf=nestyx-gate.target
+After=network-online.target nestyx-gate-control.service
+Wants=network-online.target nestyx-gate-control.service
+
+[Service]
+Type=exec
+User=nestyx-mcp
+Group=nestyx-mcp
+SupplementaryGroups=nestyx-tls
+ExecStart=/opt/nestyx-gate/current/venv/bin/nestyx-gate serve mcp
+Restart=on-failure
+RestartSec=3
+Environment=PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+
+# Sandbox
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectControlGroups=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+KeyringMode=private
+SystemCallArchitectures=native
+SystemCallErrorNumber=EPERM
+UMask=0077
+PrivateDevices=yes
+ProtectProc=invisible
+RemoveIPC=yes
+RestrictNamespaces=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+CapabilityBoundingSet=
+AmbientCapabilities=
+
+[Install]
+WantedBy=nestyx-gate.target
