@@ -25,6 +25,8 @@ __version__ = "0.1.0"
 
 VERSION_KEY = "io.modelcontextprotocol/protocolVersion"
 MAX_LINE = 4 * 1024 * 1024
+#: Requests accepted before the client has to wait for answers.
+MAX_WAITING = 64
 Json = Dict[str, Any]
 
 
@@ -130,8 +132,16 @@ class Bridge:
                 pass
 
     def run(self) -> None:
+        free = threading.BoundedSemaphore(MAX_WAITING)
         with ThreadPoolExecutor(max_workers=16) as pool:
-            for line in sys.stdin.buffer:
+            while line := sys.stdin.buffer.readline(MAX_LINE + 1):
+                if len(line) > MAX_LINE:
+                    while line and not line.endswith(b"\n"):
+                        line = sys.stdin.buffer.readline(MAX_LINE)
+                    self.emit(
+                        {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "Message too large"}}
+                    )
+                    continue
                 if not line.strip():
                     continue
                 try:
@@ -149,7 +159,8 @@ class Bridge:
                     # Everything after it depends on the negotiated version.
                     self.forward(message)
                 else:
-                    pool.submit(self.forward, message)
+                    free.acquire()
+                    pool.submit(self.forward, message).add_done_callback(lambda _: free.release())
 
 
 def _header_value(value: str) -> str:
@@ -159,12 +170,18 @@ def _header_value(value: str) -> str:
 
 
 def _events(response: http.client.HTTPResponse) -> Any:
-    data = []
-    for raw in response:
+    data, size = [], 0
+    while raw := response.readline(4 * MAX_LINE):
+        size += len(raw)
+        if size > 4 * MAX_LINE:
+            raise ValueError("event too large")
         line = raw.decode("utf-8").rstrip("\r\n")
         if line.startswith("data:"):
             data.append(line[5:].lstrip(" "))
-        elif not line and data:
+        elif not line:
+            size = 0
+            if not data:
+                continue
             message = json.loads("\n".join(data))
             data = []
             if isinstance(message, dict):

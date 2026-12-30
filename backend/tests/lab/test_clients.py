@@ -83,6 +83,13 @@ def test_connector_answers_every_request(world: World, full: Agent) -> None:
     assert [r["id"] for r in replies] == [None, None, "a"]
 
 
+def test_connector_refuses_an_endless_message(world: World, full: Agent) -> None:
+    listing = json.dumps({"jsonrpc": "2.0", "id": "after", "method": "tools/list"}).encode()
+    replies = connector([b"x" * (9 * 1024 * 1024), listing], NESTYX_GATE_TOKEN=full.token)
+    assert replies[0]["error"]["message"] == "Message too large"
+    assert [r["id"] for r in replies] == [None, "after"]
+
+
 def test_connector_needs_a_token() -> None:
     env = {k: v for k, v in os.environ.items() if not k.startswith("NESTYX_GATE")}
     argv = [sys.executable, "-I", str(CONNECTOR), "--url", URL]
