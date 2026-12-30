@@ -1,7 +1,7 @@
 # Status
 
 What was tested, how, and what was not. A feature counts as done only when a test
-or a recorded check exercises it. Last update: 2026-12-30, before release 0.1.0.
+or a recorded check exercises it. Last update: 2026-12-31, before release 0.1.0.
 
 ## Tested automatically
 
@@ -37,13 +37,16 @@ Tests use only the dashboard API and the MCP endpoint, like a user and an agent.
   terminal, files, directories, diagnostics, and attempts to leave an allowed directory
   through links, junctions, other names of a file and planted programs. For PowerShell
   5.1 as the default shell, the command lines were run in PowerShell, not through `sshd`.
-* Proxmox VE 9.3, one node with `local-lvm`: `create-vm.sh` and `create-lxc.sh` with
-  DHCP and with a static address, a VLAN tag and a DNS server; questions in a terminal;
+* Proxmox VE 9.3, one node, storage on LVM-thin, ZFS and a directory: `create-vm.sh` and
+  `create-lxc.sh` with DHCP and with a static address, a VLAN tag and a DNS server;
+  restart of the guests; questions in a terminal;
   dry run; interruption, refused input and installations that cannot finish, after which
   the other guests, the disks and the configuration of the node were the same as before.
   In both guests an agent used servers directly, through WireGuard and through OpenVPN at
   the same time, and the whole life of an installation passed. The complete lab suite
   passed inside the unprivileged container.
+* A power cut of a Proxmox VM right after an installation, an upgrade, a rollback and a
+  new master key: the gateway came back by itself every time.
 * Docker Compose with Docker 26.1 on Debian 13: SSH direct and through WireGuard and
   OpenVPN at the same time, no access to each other's keys, restart, backup and restore.
 
@@ -61,8 +64,9 @@ gateway. 2 vCPU and 2 GB RAM are comfortable for a small team.
 
 ## Not tested
 
-* **Proxmox VE** 8.4, clusters, and storage other than `local` and `local-lvm`. The drafts
-  in `deploy/community-scripts` have never been run.
+* **Proxmox VE** 8.4, clusters and shared storage such as Ceph or NFS. The drafts in
+  `deploy/community-scripts` have never been run.
+* A power cut in the middle of an upgrade.
 * **arm64** at runtime.
 * **macOS servers** behind the gateway, and Windows versions other than the one above.
 * The GitHub workflows, which first run after publication.
