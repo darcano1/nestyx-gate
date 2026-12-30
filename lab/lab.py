@@ -76,6 +76,9 @@ class Unit:
         skipped = ("PartOf=", "After=", "Wants=", "ExecStart=", "Restart", "RuntimeDirectory", "StateDirectory")
         source = (REPO / "deploy" / "systemd" / f"nestyx-gate-{name}.service").read_text()
         lines = [line for line in source.split("[Install]")[0].splitlines() if not line.startswith(skipped)]
+        if REPO.is_relative_to("/home") or REPO.is_relative_to("/root"):
+            # A checkout in a home directory, as on a CI runner, has to stay readable.
+            lines.append("ProtectHome=read-only")
         lines += [
             f"ExecStart={' '.join(command)}",
             f"ReadWritePaths={ROOT}/run {ROOT}/var",
@@ -269,11 +272,15 @@ class Lab:
             "PasswordAuthentication yes\nPubkeyAuthentication yes\nUsePAM no\nStrictModes no\n"
             f"SetEnv LAB_SITE={site}\nSubsystem sftp internal-sftp\nLogLevel VERBOSE\n"
             # Several tests connect in quick succession.
-            "MaxStartups 100\nPerSourcePenalties no\n"
+            "MaxStartups 100\n"
         )
+        penalties = ["-o", "PerSourcePenalties=no"]  # since OpenSSH 9.8
+        probe = subprocess.run(["/usr/sbin/sshd", "-t", *penalties], capture_output=True, text=True)
+        if "Bad configuration option" in probe.stderr:
+            penalties = []
         self._spawn(
             f"sshd-{site}",
-            ["ip", "netns", "exec", f"{PREFIX}-srv{site}", "/usr/sbin/sshd", "-D", "-e", "-f", str(directory / "config")],
+            ["ip", "netns", "exec", f"{PREFIX}-srv{site}", "/usr/sbin/sshd", "-D", "-e", "-f", str(directory / "config"), *penalties],
         )
 
     # -- the product ---------------------------------------------------------

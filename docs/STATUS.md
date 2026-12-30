@@ -1,0 +1,62 @@
+# Status
+
+What was tested, how, and what was not. A feature counts as done only when a test
+or a recorded check exercises it. Last update: 2026-12-30, before release 0.1.0.
+
+## Tested automatically
+
+The lab (`lab/`, `backend/tests/lab`) starts the four services with the systemd units
+of the release, and real `sshd`, WireGuard and OpenVPN servers in network namespaces.
+Tests use only the dashboard API and the MCP endpoint, like a user and an agent.
+
+| Area | What is exercised |
+| --- | --- |
+| SSH | keys and passwords, host key mismatch, timeouts, large output, terminal escapes, terminals, dropped connections |
+| VPN | WireGuard and OpenVPN, both with `10.0.0.0/24` at the same time, DNS inside the tunnel, idle disconnect, no disconnect during a job, no fallback when a tunnel is down, no change of host routes |
+| VPN files | refusal of scripts, plugins, unknown directives and injected values, in the importer and again in the privileged helper |
+| Access modes | read-only, restricted commands, workflows, full; strictest policy wins; links do not widen a path rule |
+| Approvals | one exact request, once; void after a change of server, policy or workflow; large uploads bound to a checksum |
+| Stopping | revocation, expiry, stricter policy, kill switch, also while the worker is down or the server does not answer |
+| Jobs | survive a crash of the executor, a restart of the gateway and a lost connection without losing or repeating a line; end themselves after their time limit |
+| Files | small files, large transfers, directories, archives with links or paths outside the target |
+| Isolation | service accounts cannot read each other's secrets or use each other's sockets; `openvpn` has no capabilities, reaches only its own server and cannot inspect another tunnel |
+| Secrets | stored secrets appear in no API answer, tool result, log, process list or database in clear |
+| Clients | the official MCP Python client over HTTP and through the connector, current and previous protocol revision |
+| Data | migrations, key rotation, encrypted backup and restore, audit chain |
+| Dashboard | Playwright in Chromium, desktop and phone size: first setup to first agent call, approvals, kill switch, servers, VPNs, sign-in, roles; accessibility rules (axe) in both themes |
+| Installer | `install.sh` and the Proxmox scripts against simulated system commands |
+
+## Checked by hand
+
+* Claude Code 2.1.358, OpenCode 2.6.7 and Codex CLI 0.180.0 on Windows, see
+  [clients.md](clients.md#verified-combinations).
+* The firewall rule for `openvpn` inside an unprivileged user namespace, as in an LXC
+  container (Linux 6.18).
+* The way a working directory is passed to a Windows server with OpenSSH and `cmd`.
+  The gateway itself has not been connected to a Windows server.
+
+## Resources
+
+Measured on Debian 13 in WSL2 with all four services, under load by the lab:
+
+| | |
+| --- | --- |
+| Memory of all services | about 170 MiB, 208 MiB at the peak |
+| Upload and download, direct | 42 and 40 MiB/s |
+
+Transfers through a VPN were limited by the test machine and say nothing about the
+gateway. 2 vCPU and 2 GB RAM are comfortable for a small team.
+
+## Not tested
+
+* **Proxmox VE.** No VM or container was created on a real node.
+* **Docker Compose.**
+* **arm64** at runtime.
+* **Windows and macOS servers** behind the gateway.
+* Firefox, Safari, real phones and screen readers.
+* Long operation: no gateway has run for weeks yet.
+
+## Reviews
+
+Two security reviews of the code were made with AI assistance during development. Their
+high and medium findings are fixed, with regression tests where a test is possible. There was **no external audit**.
