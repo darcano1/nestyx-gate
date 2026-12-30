@@ -282,7 +282,7 @@ class AgentService:
                 f"You already have {active} running operations; the limit is {limit}.",
                 429,
             )
-        prefix = {"command": "cmd", "session": "ses"}.get(kind, "job")
+        prefix = {"command": "cmd", "diagnostic": "cmd", "session": "ses"}.get(kind, "job")
         execution_id = new_id(prefix)
         shown = redact_patterns(sanitize(command))[:20000]
         # Stored before anything runs: no audit record, no execution.
@@ -319,7 +319,7 @@ class AgentService:
                 "exec.start",
                 {
                     "id": execution_id,
-                    "kind": "job" if kind == "workflow" else kind,
+                    "kind": {"workflow": "job", "diagnostic": "command"}.get(kind, kind),
                     "agent_id": caller.agent["id"],
                     "target": self.gate.target(server),
                     "command": command,
@@ -328,7 +328,12 @@ class AgentService:
                 },
             )
         except GateError as exc:
-            self.gate._finish(execution_id, "failed", exc.code, None, time.time())
+            if exc.code == "component_unavailable" and prefix == "job" and self.gate.connected:
+                # The worker went away after the request, so the job may be running. Once
+                # the worker is back it looks for the job and ends it.
+                self.db.update("executions", execution_id, {"stop_requested": "start_unconfirmed"})
+            else:
+                self.gate._finish(execution_id, "failed", exc.code, None, time.time())
             raise
         self.gate.bus.publish({"type": "execution", "id": execution_id, "state": "running"})
         stop = self.db.value("SELECT stop_requested FROM executions WHERE id=?", execution_id)
@@ -479,7 +484,7 @@ class AgentService:
             [arguments["directory"]] = await self._real_paths(caller, server, access, paths)
             command = build_diagnostic(args.diagnostic, arguments, server["platform"], ["/"])
         execution_id = await self._launch(
-            caller, server, "command", f"diagnostic: {args.diagnostic}", command, 60, "diagnostic.run"
+            caller, server, "diagnostic", args.diagnostic, command, 60, "diagnostic.run"
         )
         return await self._run_and_wait(execution_id, 60)
 
@@ -618,8 +623,8 @@ class AgentService:
         }
 
     async def _get_job_status(self, caller: Caller, args: t.JobStatus) -> Json:
-        row = self._own(caller, args.job_id, "job", "workflow", "command")
-        return {
+        row = self._own(caller, args.job_id, "job", "workflow", "command", "diagnostic")
+        reply = {
             "job_id": row["id"],
             "server": row["server_alias"],
             "title": row["title"],
@@ -629,9 +634,15 @@ class AgentService:
             "started_at": row["started_at"],
             "finished_at": row["finished_at"],
         }
+        if row["state"] == "running" and row["stop_requested"]:
+            reply["stopping"] = True
+            reply["message"] = (
+                "The server has not confirmed the stop yet. The gateway keeps trying; check again later."
+            )
+        return reply
 
     async def _get_job_output(self, caller: Caller, args: t.JobOutput) -> Json:
-        row = self._own(caller, args.job_id, "job", "workflow", "command")
+        row = self._own(caller, args.job_id, "job", "workflow", "command", "diagnostic")
         view = await self._read(
             row,
             stdout=args.stdout_offset,
@@ -657,7 +668,7 @@ class AgentService:
         }
 
     async def _cancel_job(self, caller: Caller, args: t.JobStatus) -> Json:
-        row = self._own(caller, args.job_id, "job", "workflow", "command")
+        row = self._own(caller, args.job_id, "job", "workflow", "command", "diagnostic")
         self.gate.audit.record(
             caller.actor,
             "job.cancel",
@@ -835,10 +846,18 @@ class AgentService:
         upload = args.direction == "upload"
         if upload:
             access.require("upload")
-            what = "directory" if args.directory else "file"
-            waiting = self._approval(
-                caller, server, access, "upload", f"Upload a {what} to {args.path}", args
-            )
+            if "upload" in access.rules.require_approval and not args.sha256:
+                raise GateError(
+                    "checksum_required",
+                    "Uploads to this server need an approval, which covers exactly one content. "
+                    "Repeat the call with 'sha256', the SHA-256 checksum of the file or archive you will send.",
+                    422,
+                )
+            what = "directory (.tar.gz)" if args.directory else "file"
+            summary = f"Upload a {what} to {args.path}"
+            if args.sha256:
+                summary += f"\nSHA-256 {args.sha256}\n\nThe content is not shown. Compare the checksum with the file."
+            waiting = self._approval(caller, server, access, "upload", summary, args)
             if waiting:
                 return waiting
         ticket = secrets.token_urlsafe(32)
@@ -856,6 +875,7 @@ class AgentService:
                 "path": args.path,
                 "directory": int(args.directory),
                 "max_bytes": limit,
+                "sha256": args.sha256 if upload else None,
                 "mode": int(args.mode, 8) if args.mode else None,
                 "created_at": now,
                 "expires_at": now + 600,
@@ -952,6 +972,19 @@ async def _moving(chunks: AsyncIterator[bytes]) -> AsyncIterator[bytes]:
         yield chunk
 
 
+async def _matching(chunks: AsyncIterator[bytes], sha256: str | None) -> AsyncIterator[bytes]:
+    """Break the upload off at its end if the content is not the announced one.
+
+    The destination is written only after a complete upload, so nothing changes there.
+    """
+    found = hashlib.sha256()
+    async for chunk in chunks:
+        found.update(chunk)
+        yield chunk
+    if sha256 and found.hexdigest() != sha256:
+        raise GateError("checksum_mismatch", "The upload is not the file whose SHA-256 was announced.", 422)
+
+
 def agent_ipc(service: AgentService, allowed_uids: list[int]) -> Server:
     """The socket the MCP process talks to."""
     server = Server(service.gate.config.socket("agent"), allowed_uids)
@@ -978,7 +1011,7 @@ def agent_ipc(service: AgentService, allowed_uids: list[int]) -> Server:
                 bool(row["directory"]),
                 mode,
                 row["max_bytes"],
-                _moving(call.chunks()),
+                _matching(_moving(call.chunks()), row["sha256"]),
             )
 
     @server.method("transfer.get")

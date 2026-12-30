@@ -17,8 +17,8 @@ import asyncssh
 
 from ..common.errors import GateError, not_found
 from ..common.text import Redactor
-from .ssh import SshPool, Target
-from .tunnels import kill_switch
+from .ssh import SshPool, Target, run_limited
+from .tunnels import ENDING, kill_switch
 
 log = logging.getLogger("nestyx_gate.execution")
 Json = dict[str, Any]
@@ -28,6 +28,9 @@ FILE_LIMIT = 50 * 1024 * 1024
 RETENTION = 900
 MAX_ACTIVE = 100
 POLL_CHUNK = 262144
+#: A job ends itself on the server this long after its time limit, in case the
+#: gateway cannot reach the server any more.
+GRACE = 60
 FINAL = {"succeeded", "failed", "timed_out", "cancelled", "lost"}
 
 
@@ -148,6 +151,11 @@ class Execution:
         self.stop_reason = self.stop_reason or reason
         self.stop.set()
 
+    @property
+    def over(self) -> bool:
+        """The work has to end now, by request or because its time is up."""
+        return self.stop.is_set() or time.time() >= self.started + self.timeout
+
     def view(self) -> Json:
         return {
             "id": self.id,
@@ -164,11 +172,22 @@ class Execution:
         }
 
 
+_WINDOWS_PATH = re.compile(r"[\w .:\\/()+,=@#~'-]+")
+
+
 def wrap_command(target: Target, command: str, directory: str | None) -> str:
     """The command line sent to the server's own shell."""
     if target.platform == "windows":
-        # The default shell may be cmd or PowerShell; 'cd' works in both.
-        return f'cd "{directory}" && {command}' if directory else command
+        if not directory:
+            return command
+        # cmd and PowerShell quote differently, so nothing either of them interprets
+        # may be in the name. 'pushd' also changes the drive; cmd's 'cd' does not.
+        # Windows PowerShell 5 does not know '&&': it reports that and runs nothing.
+        if not _WINDOWS_PATH.fullmatch(directory):
+            raise GateError(
+                "invalid_path", "The working directory contains characters that a Windows shell interprets."
+            )
+        return f'pushd "{directory}" && {command}'
     script = f"cd -- {shlex.quote(directory)} || exit 1\n{command}" if directory else command
     if target.login_shell:
         return f'exec "$SHELL" -lc {shlex.quote(script)}'
@@ -176,7 +195,8 @@ def wrap_command(target: Target, command: str, directory: str | None) -> str:
 
 
 # The job runs in its own session on the remote host and records its result in
-# files, so it does not depend on the SSH connection that started it.
+# files, so it does not depend on the SSH connection that started it. A watchdog in
+# the same process group enforces the time limit if the gateway never comes back.
 _LAUNCH = """\
 umask 077
 d="$HOME/.nestyx-gate/jobs/{id}"
@@ -186,6 +206,18 @@ cat > "$d/wrap" <<'NESTYX_WRAP'
 d="$HOME/.nestyx-gate/jobs/{id}"
 echo $$ > "$d/pid"
 cd "$HOME"
+(
+  i=0
+  while [ "$i" -lt {limit} ]; do
+    sleep 10
+    i=$((i+10))
+    [ -d "$d" ] && [ ! -f "$d/exit" ] || exit 0
+  done
+  trap '' TERM
+  kill -s TERM 0
+  sleep 5
+  kill -s KILL 0
+) < /dev/null > /dev/null 2>&1 &
 "${{SHELL:-/bin/sh}}" {login}"$d/run" > "$d/out" 2> "$d/err" < /dev/null
 s=$?
 echo "$s" > "$d/exit.tmp" && mv "$d/exit.tmp" "$d/exit"
@@ -215,18 +247,36 @@ tail -c +{out} out | head -c {chunk}
 tail -c +{err} err | head -c {chunk} >&2
 """
 )
+# Says what is true afterwards: 'stopped', 'alive' or 'missing' (no trace of the job).
+# 'kill -0' cannot tell: it fails for processes of another user, such as those
+# started with sudo, and succeeds for zombies.
 _KILL = (
     """\
-cd "$HOME/.nestyx-gate/jobs/{id}" 2> /dev/null || exit 0
-p=$(cat pid) || exit 0
+cd "$HOME/.nestyx-gate/jobs/{id}" 2> /dev/null || {{ echo missing; exit 0; }}
+p=$(cat pid 2> /dev/null)
+case $p in '' | *[!0-9]*) echo missing; exit 0 ;; esac
+left() {{
+  if [ -r /proc/self/stat ]; then
+    for s in /proc/[0-9]*/stat; do
+      {{ read -r l < "$s"; }} 2> /dev/null || continue
+      set -- ${{l##*") "}}
+      [ "$3" = "$p" ] && [ "$1" != Z ] && [ "$1" != X ] && return 0
+    done
+    return 1
+  fi
+  ps -A -o pgid=,stat= | awk -v p="$p" '$1 == p && $2 !~ /^Z/ {{ f = 1 }} END {{ exit !f }}'
+}}
 if kill -0 "$p" 2> /dev/null; then """
     + _OWN
-    + """ || exit 0; fi
+    + """ || {{ echo stopped; exit 0; }}; fi
 kill -s TERM -- "-$p" 2> /dev/null
 i=0
-while kill -0 -- "-$p" 2> /dev/null && [ "$i" -lt 30 ]; do sleep 0.1; i=$((i+1)); done
-kill -s KILL -- "-$p" 2> /dev/null
-exit 0
+while left && [ "$i" -lt 25 ]; do
+  [ "$i" -ne 15 ] || kill -s KILL -- "-$p" 2> /dev/null
+  sleep 0.2
+  i=$((i+1))
+done
+if left; then echo alive; else echo stopped; fi
 """
 )
 _CLEAN = 'rm -rf -- "$HOME/.nestyx-gate/jobs/{id}"'
@@ -243,6 +293,8 @@ class Engine:
         self._emit = emit
         self._items: dict[str, Execution] = {}
         self._janitor: asyncio.Task[None] | None = None
+        #: Cancelled by control, perhaps before the start request arrived.
+        self._cancelled: dict[str, float] = {}
         self.frozen = True
 
     async def start(self) -> None:
@@ -266,16 +318,24 @@ class Engine:
     def views(self) -> list[Json]:
         return [i.view() for i in self._items.values()]
 
-    def launch(self, params: Json, *, resume: bool = False) -> Execution:
+    def launch(self, params: Json) -> Execution:
         if self.frozen:
             raise kill_switch()
-        active = sum(1 for i in self._items.values() if i.state == "running")
-        if active >= MAX_ACTIVE:
+        if params["id"] in self._cancelled:
+            raise GateError("cancelled", "The operation was cancelled before it started.", 409)
+        if sum(1 for i in self._items.values() if i.state == "running") >= MAX_ACTIVE:
             raise GateError("gateway_busy", "Too many operations are running on the gateway.", 429)
+        return self._add(params, False)
+
+    def resume(self, params: Json, stop: str | None) -> Execution:
+        """Follow a detached job again. With ``stop`` it is only looked up to end it."""
+        item = self._items.get(str(params["id"])) or self._add(params, True)
+        if stop:
+            item.request_stop(stop)
+        return item
+
+    def _add(self, params: Json, resume: bool) -> Execution:
         target = Target.from_json(params["target"])
-        existing = self._items.get(str(params["id"]))
-        if existing:
-            return existing
         secrets = self._pool.redaction_values(target)
         item = Execution(params, target, secrets, self._spool if params["kind"] == "job" else None)
         runner = {
@@ -338,9 +398,11 @@ class Engine:
                 asyncio.create_task(self._pump(item, process.stderr, item.err)),
             ]
             if item.kind != "session":
-                if item.stdin:
-                    process.stdin.write(item.stdin.encode())
-                process.stdin.write_eof()
+                # A command that is already over does not read its input; that is no failure.
+                with contextlib.suppress(BrokenPipeError):
+                    if item.stdin:
+                        process.stdin.write(item.stdin.encode())
+                    process.stdin.write_eof()
             waiter = asyncio.create_task(process.wait_closed())
             stopper = asyncio.create_task(item.stop.wait())
             state, reason = "", None
@@ -417,8 +479,13 @@ class Engine:
     async def _job(self, item: Execution, resume: bool) -> tuple[str, str | None]:
         started = resume
         offsets = [0, 0]
-        idle, failures, dead = 0.5, 0, 0
+        idle, failures, dead, resisted = 0.5, 0, 0, 0
         while True:
+            if item.stop.is_set() and not started:
+                return "cancelled", item.stop_reason
+            if item.over:
+                # Ending work is allowed while the kill switch blocks everything else.
+                ENDING.set(True)
             try:
                 async with self._pool.use(item.target) as connection:
                     if not started:
@@ -427,25 +494,27 @@ class Engine:
                     item.connected, failures = True, 0
                     self._emit({"type": "execution", **item.view()})
                     while True:
-                        if item.stop.is_set() or time.time() >= item.started + item.timeout:
-                            await connection.run(_sh(_KILL.format(id=item.id)), check=False)
-                            await self._poll_job(connection, item, offsets)
-                            await connection.run(_sh(_CLEAN.format(id=item.id)), check=False)
-                            if item.stop.is_set():
-                                return "cancelled", item.stop_reason
-                            return "timed_out", "time_limit"
+                        if item.over:
+                            result = await self._end_job(connection, item, offsets)
+                            if result:
+                                return result
+                            resisted += 1
+                            if resisted >= 3:
+                                # Not ours to kill, for example started with sudo.
+                                return "lost", "still_running"
+                            await asyncio.sleep(3)
+                            continue
                         status, alive, read = await self._poll_job(connection, item, offsets)
                         if status == "gone":
                             return "lost", "remote_files_missing"
                         if read >= POLL_CHUNK:
                             continue
                         if status != "-":
-                            item.exit_code = int(status) if status.isdigit() else None
-                            await connection.run(_sh(_CLEAN.format(id=item.id)), check=False)
-                            return ("succeeded" if item.exit_code == 0 else "failed"), None
+                            await self._clean_job(connection, item)
+                            return self._result(item, status)
                         dead = 0 if alive else dead + 1
                         if dead >= 3:
-                            await connection.run(_sh(_CLEAN.format(id=item.id)), check=False)
+                            await self._clean_job(connection, item)
                             return "failed", "killed_on_server"
                         idle = 0.3 if read else min(idle * 1.5, 3)
                         with contextlib.suppress(TimeoutError):
@@ -453,26 +522,41 @@ class Engine:
                                 await item.stop.wait()
             except (GateError, asyncssh.Error, OSError) as exc:
                 if not started:
-                    raise
+                    if isinstance(exc, GateError | asyncssh.ChannelOpenError):
+                        raise
+                    # The connection broke during the start. Whatever runs there must not go unnoticed.
+                    started = True
+                    item.request_stop("start_unconfirmed")
                 item.connected = False
                 failures += 1
-                if isinstance(exc, GateError) and exc.code in ("host_key_mismatch", "kill_switch_active"):
+                if isinstance(exc, GateError) and exc.code == "host_key_mismatch":
                     return "lost", exc.code
-                if item.stop.is_set() or time.time() >= item.started + item.timeout + 600:
-                    # It cannot be stopped because the server cannot be reached.
+                if time.time() >= item.started + item.timeout + 2 * GRACE:
+                    # The watchdog on the server has ended it by now.
                     return "lost", "server_unreachable"
                 log.info("job %s: reconnecting (attempt %d)", item.id, failures)
+                pause = min(60, 2**failures)
+                if item.stop.is_set():
+                    await asyncio.sleep(pause)
+                    continue
                 with contextlib.suppress(TimeoutError):
-                    async with asyncio.timeout(min(60, 2**failures)):
+                    async with asyncio.timeout(pause):
                         await item.stop.wait()
+
+    @staticmethod
+    def _result(item: Execution, status: str) -> tuple[str, str | None]:
+        item.exit_code = int(status) if status.isdigit() else None
+        return ("succeeded" if item.exit_code == 0 else "failed"), None
 
     async def _start_job(self, connection: asyncssh.SSHClientConnection, item: Execution) -> None:
         script = item.command + "\n"
         if item.directory:
             script = f"cd -- {shlex.quote(item.directory)} || exit 1\n" + script
-        launcher = _LAUNCH.format(id=item.id, login="-l " if item.target.login_shell else "")
-        done = await connection.run(_sh(launcher), input=script.encode(), encoding=None, check=False)
-        if b"started" not in bytes(done.stdout or b""):  # type: ignore[arg-type]
+        launcher = _LAUNCH.format(
+            id=item.id, login="-l " if item.target.login_shell else "", limit=int(item.timeout) + GRACE
+        )
+        out, _ = await run_limited(connection, _sh(launcher), script.encode())
+        if b"started" not in out:
             raise GateError(
                 "job_not_started",
                 "The job could not be started. The account needs a writable home directory and a POSIX shell.",
@@ -483,10 +567,8 @@ class Engine:
         self, connection: asyncssh.SSHClientConnection, item: Execution, offsets: list[int]
     ) -> tuple[str, bool, int]:
         script = _POLL.format(id=item.id, out=offsets[0] + 1, err=offsets[1] + 1, chunk=POLL_CHUNK)
-        async with asyncio.timeout(60):
-            done = await connection.run(_sh(script), encoding=None, check=False)
-        header, _, out = bytes(done.stdout or b"").partition(b"\n")  # type: ignore[arg-type]
-        err = bytes(done.stderr or b"")  # type: ignore[arg-type]
+        reply, err = await run_limited(connection, _sh(script), limit=POLL_CHUNK + 256)
+        header, _, out = reply.partition(b"\n")
         fields = header.decode("ascii", "replace").split()
         if len(fields) != 2:
             raise OSError("unexpected poll reply")
@@ -499,26 +581,51 @@ class Engine:
                 item.notify()
         return fields[0], fields[1] == "alive", max(len(out), len(err))
 
+    async def _end_job(
+        self, connection: asyncssh.SSHClientConnection, item: Execution, offsets: list[int]
+    ) -> tuple[str, str | None] | None:
+        """Stop the job. Returns its result, or None if processes of it are still there."""
+        reply, _ = await run_limited(connection, _sh(_KILL.format(id=item.id)))
+        answer = reply.decode("ascii", "replace").strip()
+        if answer == "missing":
+            return "lost", "remote_files_missing"
+        if answer != "stopped":
+            if answer != "alive":
+                raise OSError("unexpected reply")
+            return None
+        status = "-"
+        for _ in range(2 * FILE_LIMIT // POLL_CHUNK):
+            status, _, read = await self._poll_job(connection, item, offsets)
+            if read < POLL_CHUNK:
+                break
+        await self._clean_job(connection, item)
+        if status not in ("-", "gone"):
+            return self._result(item, status)  # it had finished before
+        if item.stop.is_set():
+            return "cancelled", item.stop_reason
+        return "timed_out", "time_limit"
+
+    @staticmethod
+    async def _clean_job(connection: asyncssh.SSHClientConnection, item: Execution) -> None:
+        """The result is known, so a failure here only leaves files behind."""
+        with contextlib.suppress(asyncssh.Error, OSError):
+            await run_limited(connection, _sh(_CLEAN.format(id=item.id)))
+
     # -- control -------------------------------------------------------------
 
-    async def cancel(self, items: list[Execution], reason: str, wait: float = 12) -> None:
+    def forbid(self, execution_ids: list[str]) -> None:
+        """These may not start any more, in case their start request is still on its way."""
+        self._cancelled |= dict.fromkeys(execution_ids, time.time())
+
+    async def cancel(self, items: list[Execution], reason: str, wait: float = 15) -> None:
         for item in items:
             item.request_stop(reason)
         tasks = [i.task for i in items if i.task and not i.task.done()]
         if tasks:
             await asyncio.wait(tasks, timeout=wait)
 
-    def select(
-        self, agent_id: str | None = None, server_id: str | None = None, ids: list[str] | None = None
-    ) -> list[Execution]:
-        return [
-            i
-            for i in self._items.values()
-            if i.state == "running"
-            and (agent_id is None or i.agent_id == agent_id)
-            and (server_id is None or i.target.server_id == server_id)
-            and (ids is None or i.id in ids)
-        ]
+    def running(self, ids: list[str] | None = None) -> list[Execution]:
+        return [i for i in self._items.values() if i.state == "running" and (ids is None or i.id in ids)]
 
     def stored_output(self, execution_id: str, stream: str, offset: int, limit: int) -> Json:
         """Output of a job that finished before the last restart."""
@@ -552,3 +659,4 @@ class Engine:
             for item in list(self._items.values()):
                 if item.finished and item.finished < limit:
                     del self._items[item.id]
+            self._cancelled = {k: at for k, at in self._cancelled.items() if at > limit}

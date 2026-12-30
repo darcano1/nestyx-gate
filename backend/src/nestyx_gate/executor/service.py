@@ -43,6 +43,7 @@ class Executor:
             leftover.unlink()
         self.engine = Engine(self.pool, self._spool, self.emit)
         self._file_tasks: set[asyncio.Task[Any]] = set()
+        self._switching = asyncio.Lock()
         self.server = Server(config.socket("executor"), allowed_uids)
         self._register()
 
@@ -66,12 +67,12 @@ class Executor:
         self.engine.frozen = self.tunnels.frozen = frozen
 
     async def _halt(self) -> None:
-        """Stop everything. Nothing new starts, but detached jobs may still be reached to end them."""
-        self.engine.frozen = True
+        """Stop everything. A detached job on a server that does not answer is tried again until
+        it is confirmed as stopped; nothing else may connect meanwhile."""
+        self._freeze(True)
         for task in list(self._file_tasks):
             task.cancel()
-        await self.engine.cancel(self.engine.select(), "kill_switch")
-        self._freeze(True)
+        await self.engine.cancel(self.engine.running(), "kill_switch")
         await self.pool.close()
         await self.tunnels.close_all()
 
@@ -97,13 +98,16 @@ class Executor:
         @method("sync")
         async def sync(call: Call) -> Json:
             """Control announces its state after either side restarted."""
-            frozen, jobs = bool(call.params["frozen"]), call.params["jobs"]
-            self._freeze(frozen and not jobs)
-            for job in jobs:
+            frozen, stop = bool(call.params["frozen"]), call.params["stop"]
+            async with self._switching:
+                if frozen and not engine.frozen:
+                    await self._halt()
+                self._freeze(frozen)
+            for job in call.params["jobs"]:
                 with contextlib.suppress(GateError):
-                    engine.launch(job, resume=True)
-            if frozen:
-                await self._halt()
+                    engine.resume(job, stop.get(job["id"]))
+            for item in engine.running(list(stop)):
+                item.request_stop(stop[item.id])
             await tunnels.sync([VpnRef.from_json(v) for v in call.params["vpns"]])
             return {"executions": engine.views(), "vpns": tunnels.views()}
 
@@ -120,22 +124,24 @@ class Executor:
 
         @method("freeze")
         async def freeze(_: Call) -> Json:
-            await self._halt()
-            return {}
+            async with self._switching:
+                await self._halt()
+            return {"unconfirmed": len(engine.running())}
 
         @method("unfreeze")
         async def unfreeze(_: Call) -> Json:
-            self._freeze(False)
+            async with self._switching:
+                self._freeze(False)
             return {}
 
         @method("terminate")
         async def terminate(call: Call) -> Json:
-            p = call.params
-            items = engine.select(p.get("agent_id"), p.get("server_id"), p.get("ids"))
-            await engine.cancel(items, str(p.get("reason", "revoked")))
+            p, ids = call.params, [str(i) for i in call.params["ids"]]
+            engine.forbid(ids)
+            await engine.cancel(engine.running(ids), str(p["reason"]))
             if p.get("server_id"):
                 await pool.close(p["server_id"])
-            return {"terminated": [i.id for i in items]}
+            return {}
 
         # -- secrets -----------------------------------------------------------
 

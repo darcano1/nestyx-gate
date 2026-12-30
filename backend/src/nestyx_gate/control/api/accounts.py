@@ -12,7 +12,7 @@ from ... import __version__
 from ...common.errors import GateError, not_found
 from .. import schemas as s
 from ..audit import Actor
-from ..db import new_id
+from ..db import Row, new_id
 from ..security import (
     Throttle,
     check_password_strength,
@@ -21,7 +21,17 @@ from ..security import (
     same,
     verify_password,
 )
-from .deps import COOKIE, Admin, GateDep, Viewer, client_ip, create_session, get_throttle
+from .deps import (
+    COOKIE,
+    Admin,
+    GateDep,
+    Session,
+    Viewer,
+    active_session,
+    client_ip,
+    create_session,
+    get_throttle,
+)
 
 router = APIRouter(prefix="/api", tags=["accounts"])
 ThrottleDep = Annotated[Throttle, Depends(get_throttle)]
@@ -72,6 +82,12 @@ async def setup(
     return s.Me(id=user_id, username=body.username, role="admin", csrf_token=csrf, version=__version__)
 
 
+def _unchanged(gate: GateDep, user: Row) -> bool:
+    """Hashing takes a moment, in which the password may be reset or the account disabled."""
+    now = gate.db.one("SELECT password_hash FROM users WHERE id=? AND disabled=0", user["id"])
+    return now is not None and now["password_hash"] == user["password_hash"]
+
+
 @router.post("/auth/login")
 async def login(
     body: s.LoginIn, request: Request, response: Response, gate: GateDep, throttle: ThrottleDep
@@ -80,7 +96,8 @@ async def login(
     keys = (f"ip:{ip}", f"user:{body.username.lower()}")
     throttle.attempt(*keys)
     user = gate.db.one("SELECT * FROM users WHERE username=? AND disabled=0", body.username)
-    if not await verify_password(user["password_hash"] if user else None, body.password) or user is None:
+    correct = await verify_password(user["password_hash"] if user else None, body.password)
+    if not correct or user is None or not _unchanged(gate, user):
         gate.audit.record(Actor("user", None, body.username[:40], ip), "auth.login", "denied")
         raise GateError("invalid_login", "The user name or password is wrong.", 401)
     throttle.clear(*keys)
@@ -133,6 +150,8 @@ async def change_password(
     await _check_own_password(session, throttle, body.current_password)
     check_password_strength(body.new_password, session.user["username"])
     hashed = await hash_password(body.new_password)
+    if not _unchanged(gate, session.user) or active_session(gate, session.id_hash) is None:
+        raise GateError("not_authenticated", "Sign in to continue.", 401)
     gate.db.update("users", session.user["id"], {"password_hash": hashed})
     gate.db.run(
         "DELETE FROM web_sessions WHERE user_id=? AND id_hash<>?", session.user["id"], session.id_hash
@@ -150,10 +169,12 @@ async def users(gate: GateDep, _: Admin) -> list[s.UserOut]:
 async def create_user(body: s.UserIn, gate: GateDep, session: Admin) -> s.UserOut:
     session.require_confirmation()
     check_password_strength(body.password, body.username)
+    hashed = await hash_password(body.password)
+    _still_admin(gate, session)
     row = {
         "id": new_id("usr"),
         "username": body.username,
-        "password_hash": await hash_password(body.password),
+        "password_hash": hashed,
         "role": body.role,
         "created_at": time.time(),
     }
@@ -165,6 +186,12 @@ async def create_user(body: s.UserIn, gate: GateDep, session: Admin) -> s.UserOu
         session.actor, "user.create", target=("user", str(row["id"]), body.username), role=body.role
     )
     return s.UserOut(**{**row, "disabled": False, "last_login_at": None})
+
+
+def _still_admin(gate: GateDep, session: Session) -> None:
+    found = active_session(gate, session.id_hash)
+    if found is None or found[1]["role"] != "admin":
+        raise GateError("not_authenticated", "Sign in to continue.", 401)
 
 
 def _keep_one_admin(gate: GateDep, user_id: str) -> None:
@@ -179,14 +206,16 @@ async def update_user(user_id: str, body: s.UserPatch, gate: GateDep, session: A
     user = gate.db.one("SELECT * FROM users WHERE id=?", user_id)
     if user is None:
         raise not_found("user")
-    if user["role"] == "admin" and (body.disabled or (body.role and body.role != "admin")):
-        _keep_one_admin(gate, user_id)
     changes = body.model_dump(exclude_none=True, exclude={"password"})
     if "disabled" in changes:
         changes["disabled"] = int(changes["disabled"])
     if body.password:
         check_password_strength(body.password, user["username"])
         changes["password_hash"] = await hash_password(body.password)
+        _still_admin(gate, session)
+    # After the wait, so that two administrators cannot remove each other at once.
+    if user["role"] == "admin" and (body.disabled or (body.role and body.role != "admin")):
+        _keep_one_admin(gate, user_id)
     gate.db.update("users", user_id, changes)
     if body.disabled or body.password or body.role:
         gate.db.run("DELETE FROM web_sessions WHERE user_id=? AND id_hash<>?", user_id, session.id_hash)

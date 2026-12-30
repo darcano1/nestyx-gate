@@ -195,20 +195,18 @@ class Gate:
                         "started_at": row["started_at"],
                     }
                 )
+        stop = self.db.all(
+            "SELECT id, stop_requested FROM executions WHERE state='running' AND stop_requested IS NOT NULL"
+        )
         state = await self.executor.call(
             "sync",
             {
                 "frozen": self.frozen,
                 "vpns": [self.vpn_ref(v) for v in self.db.all("SELECT * FROM vpns")],
                 "jobs": jobs,
+                "stop": {row["id"]: row["stop_requested"] for row in stop},
             },
         )
-        for row in self.db.all(
-            "SELECT id, stop_requested FROM executions WHERE state='running' AND stop_requested IS NOT NULL"
-        ):
-            await self.executor.call("terminate", {"ids": [row["id"]], "reason": row["stop_requested"]})
-        if any(row["stop_requested"] for row in running):
-            state = await self.executor.call("status")
         self.vpn_states = {v["id"]: v for v in state["vpns"]}
         known = {e["id"]: e for e in state["executions"]}
         for row in self.db.all("SELECT id FROM executions WHERE state='running'"):
@@ -292,9 +290,8 @@ class Gate:
             for item in list(self.transfers):
                 if agent_id in (None, item.agent_id) and server_id in (None, item.server_id):
                     item.stop()
-        selection = {"agent_id": agent_id, "server_id": server_id, "ids": ids, "reason": reason}
         try:
-            await self.executor.call("terminate", selection)
+            await self.executor.call("terminate", {"ids": chosen, "server_id": server_id, "reason": reason})
         except GateError as exc:
             if exc.code != "component_unavailable":
                 raise
@@ -324,12 +321,13 @@ class Gate:
         """After a change of grants, policies or groups: stop what is no longer allowed."""
         lost = []
         for row in self.db.all(
-            "SELECT id, kind, agent_id, server_id, timeout FROM executions WHERE state='running'"
+            "SELECT id, kind, agent_id, server_id FROM executions "
+            "WHERE state='running' AND stop_requested IS NULL"
         ):
             access = self.policy.effective(row["agent_id"], row["server_id"])
             operation: Operation = row["kind"] if row["kind"] in ("workflow", "session") else "command"
-            # Diagnostics are stored as commands; they end by themselves within a minute.
-            if access is None or not (access.allows(operation) or row["timeout"] <= 60):
+            # Every access mode includes the diagnostics.
+            if access is None or not (row["kind"] == "diagnostic" or access.allows(operation)):
                 lost.append(row["id"])
         for item in list(self.transfers):
             access = self.policy.effective(item.agent_id, item.server_id)
@@ -339,8 +337,9 @@ class Gate:
             await self.terminate("access_revoked", ids=lost)
         return lost
 
-    async def set_kill_switch(self, active: bool) -> bool:
-        """Returns whether the executor confirmed. New work is blocked in any case."""
+    async def set_kill_switch(self, active: bool) -> int | None:
+        """New work is blocked in any case. Returns how much running work is not yet confirmed
+        as stopped, or None if the executor could not be told."""
         # Stored first: if the executor is down, it finds both after it starts.
         with self.db.transaction():
             self.db.set_setting("kill_switch", active)
@@ -351,11 +350,11 @@ class Gate:
             for item in list(self.transfers):
                 item.stop()
         try:
-            await self.executor.call("freeze" if active else "unfreeze")
+            reply = await self.executor.call("freeze" if active else "unfreeze")
         except GateError as exc:
             log.warning("the executor did not confirm the kill switch: %s", exc.code)
-            return False
-        return True
+            return None
+        return int(reply.get("unconfirmed", 0))
 
     # -- housekeeping --------------------------------------------------------
 

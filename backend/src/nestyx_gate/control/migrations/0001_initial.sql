@@ -157,7 +157,7 @@ CREATE TABLE workflow_servers (
 -- stays readable after an agent or server is deleted.
 CREATE TABLE executions (
   id TEXT PRIMARY KEY,
-  kind TEXT NOT NULL CHECK (kind IN ('command', 'job', 'workflow', 'session')),
+  kind TEXT NOT NULL CHECK (kind IN ('command', 'diagnostic', 'job', 'workflow', 'session')),
   agent_id TEXT NOT NULL,
   agent_name TEXT NOT NULL,
   server_id TEXT NOT NULL,
@@ -205,6 +205,8 @@ CREATE TABLE tickets (
   path TEXT NOT NULL,
   directory INTEGER NOT NULL,
   max_bytes INTEGER NOT NULL,
+  -- What an upload has to contain, if the agent said so or an approval depends on it.
+  sha256 TEXT,
   mode INTEGER,
   created_at REAL NOT NULL,
   expires_at REAL NOT NULL,

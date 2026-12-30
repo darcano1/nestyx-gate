@@ -78,7 +78,9 @@ loopback device and the tunnel device.
 * **OpenVPN** – netd pre-creates a persistent TUN device owned by the
   unprivileged `nestyx-ovpn` user, starts `openvpn` without any capability,
   with `script-security 0`, `ifconfig-noexec` and `route-noexec`, and moves the
-  device into the namespace once the management socket reports `CONNECTED`.
+  device into the namespace once the management socket reports `CONNECTED`. The
+  process itself stays in the host namespace, where the table `nestyx_gate_<uid>`
+  lets it send only to its own VPN server. The table matches no other user.
 
 There is no veth pair, no NAT, no `ip_forward` and no change to the host routing
 table. This makes two properties structural rather than configured:
@@ -148,7 +150,9 @@ between several groups the most restrictive mode wins.
 * **Jobs** on POSIX hosts are detached into their own session on the remote
   machine and write output and exit status to `~/.nestyx-gate/jobs/<id>`. They
   survive an SSH disconnect, a tunnel rebuild and a gateway restart; the
-  executor reattaches by offset. On Windows hosts jobs are attached to the
+  executor reattaches by offset. A stop is final only after the server confirmed
+  that the process group is gone; until then it is stored and repeated. A watchdog
+  next to the job enforces the time limit if the gateway never returns. On Windows hosts jobs are attached to the
   connection and are reported as `lost` if it drops.
 * **Sessions** are PTY shells addressed by an explicit handle, with idle and
   absolute limits.

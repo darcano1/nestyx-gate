@@ -222,6 +222,11 @@ class Client:
                 except (ConnectionError, asyncio.IncompleteReadError):
                     frame = None
                 if frame is None:
+                    if sender:
+                        # The upload itself may be the reason, for example a stalled client.
+                        await asyncio.wait({sender}, timeout=1)
+                        if sender.done() and isinstance(cause := sender.exception(), GateError):
+                            raise cause
                     raise GateError(
                         "component_unavailable", f"The {self._unavailable} closed the connection.", 503
                     )

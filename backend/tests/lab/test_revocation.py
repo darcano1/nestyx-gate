@@ -244,7 +244,7 @@ def test_kill_switch_reaches_jobs_after_an_outage(world: World) -> None:
         world.wait(lambda: world.api.call("GET", f"/executions/{job}")["state"] != "running", 20, "state")
         row = world.api.call("GET", f"/executions/{job}")
         assert (row["state"], row["reason"]) == ("cancelled", "kill_switch")
-        assert world.vpn_state(world.wireguard)["state"] == "down"
+        world.wait(lambda: world.vpn_state(world.wireguard)["state"] == "down", 20, "tunnel closed")
     finally:
         world.api.call("POST", "/kill-switch", {"active": False})
 

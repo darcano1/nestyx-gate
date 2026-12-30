@@ -162,6 +162,12 @@ class CreateTransfer(Args):
     direction: str = Field(pattern="^(upload|download)$")
     directory: bool = Field(False, description="Transfer a whole directory as .tar.gz")
     mode: str | None = Field(None, pattern="^0?[0-7]{3}$", description="Permissions for an uploaded file")
+    sha256: str | None = Field(
+        None,
+        pattern="^[0-9a-f]{64}$",
+        description="Checksum of the file or archive to upload; anything else is refused. "
+        "Required if uploads need an approval",
+    )
     approval_id: Approval = None
 
 

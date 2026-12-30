@@ -6,6 +6,7 @@ import base64
 import hashlib
 import io
 import os
+import pwd
 import signal
 import tarfile
 import time
@@ -98,6 +99,9 @@ def test_job_survives_a_restart_of_the_whole_gateway(world: World, full: Agent) 
     time.sleep(3)
     for name in ("mcp", "control", "executor", "netd"):
         world.lab.stop_process(name)
+    # Nothing of the gateway stays in the firewall of the machine.
+    table = f"nestyx_gate_{pwd.getpwnam(harness.OVPN_USER).pw_uid}"
+    assert table not in os.popen("nft list tables").read()
     world.lab.start_gateway()
     world.wait(lambda: world.api.call("GET", "/overview")["executor_connected"], 30, "executor back")
     done = full.wait_job(job, 90)

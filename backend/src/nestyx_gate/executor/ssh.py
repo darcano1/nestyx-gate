@@ -271,7 +271,8 @@ class SshPool:
         finally:
             entry.users -= 1
             if entry.users == 0:
-                entry.idle = asyncio.get_running_loop().call_later(IDLE_SECONDS, entry.close.set)
+                delay = 0 if self._tunnels.frozen else IDLE_SECONDS
+                entry.idle = asyncio.get_running_loop().call_later(delay, entry.close.set)
 
     async def close(self, server_id: str | None = None) -> None:
         tasks = []
@@ -328,16 +329,11 @@ class SshPool:
             platform = "unknown"
             with contextlib.suppress(asyncssh.Error, OSError, TimeoutError):
                 async with asyncio.timeout(10):
-                    done = await connection.run("uname -s", check=False, encoding="utf-8", errors="replace")
-                    name = str(done.stdout).strip()
-                    if name in ("Linux", "Darwin"):
-                        platform = {"Linux": "linux", "Darwin": "macos"}[name]
-                    else:
-                        done = await connection.run(
-                            "cmd /c ver", check=False, encoding="utf-8", errors="replace"
-                        )
-                        if "Windows" in str(done.stdout):
-                            platform = "windows"
+                    name = (await run_limited(connection, "uname -s"))[0].strip()
+                    if name in (b"Linux", b"Darwin"):
+                        platform = {b"Linux": "linux", b"Darwin": "macos"}[name]
+                    elif b"Windows" in (await run_limited(connection, "cmd /c ver"))[0]:
+                        platform = "windows"
             version = connection.get_extra_info("server_version", "")
             return {
                 "ok": True,
@@ -345,6 +341,40 @@ class SshPool:
                 "server_version": str(version)[:120],
                 "platform": platform,
             }
+
+
+async def run_limited(
+    connection: asyncssh.SSHClientConnection, command: str, data: bytes = b"", limit: int = 4096
+) -> tuple[bytes, bytes]:
+    """Run a command of the gateway itself and return its output.
+
+    The server may be hostile and answer without end, so size and time are limited.
+    Without an exit status the connection broke, and the output proves nothing.
+    """
+
+    async def take(reader: asyncssh.SSHReader[bytes]) -> bytes:
+        found = bytearray()
+        while part := await reader.read(65536):
+            found += part
+            if len(found) > limit:
+                raise OSError("oversized reply")
+        return bytes(found)
+
+    async with asyncio.timeout(60):
+        process: asyncssh.SSHClientProcess[bytes] = await connection.create_process(command, encoding=None)
+        try:
+            # A command that is already over does not read its input; that is no failure.
+            with contextlib.suppress(BrokenPipeError):
+                if data:
+                    process.stdin.write(data)
+                process.stdin.write_eof()
+            result = await take(process.stdout), await take(process.stderr)
+            await process.wait_closed()
+            if process.exit_status is None:
+                raise OSError("no exit status")
+            return result
+        finally:
+            process.close()
 
 
 async def _close(connection: asyncssh.SSHClientConnection) -> None:

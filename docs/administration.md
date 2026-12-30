@@ -41,7 +41,8 @@ correctly. Write them as instructions to a new colleague, and put no secrets in
 them. Agents do not see the address, the port, the user name or the VPN.
 
 **Windows** servers with OpenSSH support commands, terminals and files. Jobs end
-if the connection drops, and workflows are not available.
+if the connection drops, and workflows are not available. A working directory needs
+`cmd` (the default of OpenSSH for Windows) or PowerShell 7 as the default shell.
 
 ## Network connections
 
@@ -141,6 +142,11 @@ It keeps running on the server if the gateway restarts.
   survives a restart. Releasing it needs an administrator's password. If the
   dashboard says that the worker was not reached, new work is blocked but running
   work ends only when the worker (`nestyx-gate-executor`) is back.
+
+A background job runs on its server independently of the gateway. If that server does
+not answer, the job is shown as *stopping* until the server confirms the end. The
+gateway keeps trying, also while the kill switch is active. `still_running` means that
+processes of another user are left, for example after `sudo`: end them on the server.
 
 A stricter policy also ends running work of a kind it no longer allows. It does not
 end a command that was already running when you shortened the list of commands.

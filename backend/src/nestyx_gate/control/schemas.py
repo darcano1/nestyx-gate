@@ -17,7 +17,7 @@ Platform = Literal["linux", "macos", "windows"]
 VpnKind = Literal["wireguard", "openvpn"]
 VpnState = Literal["down", "connecting", "up", "degraded", "failed", "unknown"]
 ExecutionState = Literal["running", "succeeded", "failed", "timed_out", "cancelled", "lost"]
-ExecutionKind = Literal["command", "job", "workflow", "session"]
+ExecutionKind = Literal["command", "diagnostic", "job", "workflow", "session"]
 Name = Annotated[str, Field(min_length=1, max_length=80)]
 
 
@@ -511,6 +511,8 @@ class ExecutionOut(BaseModel):
     command: str
     state: ExecutionState
     reason: str | None
+    #: Why it has to stop. Together with the state 'running': not yet confirmed by the server.
+    stop_requested: str | None
     exit_code: int | None
     timeout: int
     started_at: float
@@ -583,6 +585,8 @@ class KillSwitchIn(In):
 class KillSwitchOut(Ok):
     #: False: running work could not be confirmed as stopped. New work is blocked anyway.
     worker_reached: bool
+    #: Jobs on servers that did not answer. The gateway keeps trying to stop them.
+    unconfirmed: int
 
 
 class Checklist(BaseModel):

@@ -1182,7 +1182,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "command" | "job" | "workflow" | "session";
+            kind: "command" | "diagnostic" | "job" | "workflow" | "session";
             /** Reason */
             reason: string | null;
             /** Server Alias */
@@ -1196,6 +1196,8 @@ export interface components {
              * @enum {string}
              */
             state: "running" | "succeeded" | "failed" | "timed_out" | "cancelled" | "lost";
+            /** Stop Requested */
+            stop_requested: string | null;
             /** Timeout */
             timeout: number;
             /** Title */
@@ -1324,6 +1326,8 @@ export interface components {
              * @default true
              */
             ok: boolean;
+            /** Unconfirmed */
+            unconfirmed: number;
             /** Worker Reached */
             worker_reached: boolean;
         };
@@ -2778,7 +2782,7 @@ export interface operations {
     executions_api_executions_get: {
         parameters: {
             query?: {
-                kind?: ("command" | "job" | "workflow" | "session")[] | null;
+                kind?: ("command" | "diagnostic" | "job" | "workflow" | "session")[] | null;
                 state?: ("running" | "succeeded" | "failed" | "timed_out" | "cancelled" | "lost") | null;
                 agent_id?: string | null;
                 server_id?: string | null;

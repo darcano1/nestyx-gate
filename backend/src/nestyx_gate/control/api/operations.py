@@ -349,8 +349,8 @@ async def kill_switch(body: s.KillSwitchIn, gate: GateDep, session: Operator) ->
         "kill_switch.activate" if body.active else "kill_switch.release",
         reason=body.reason or None,
     )
-    reached = await gate.set_kill_switch(body.active)
-    return s.KillSwitchOut(worker_reached=reached)
+    unconfirmed = await gate.set_kill_switch(body.active)
+    return s.KillSwitchOut(worker_reached=unconfirmed is not None, unconfirmed=unconfirmed or 0)
 
 
 @router.get("/ca.crt", response_class=PlainTextResponse)

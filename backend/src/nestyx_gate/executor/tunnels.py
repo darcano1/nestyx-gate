@@ -11,6 +11,7 @@ import socket
 import struct
 import time
 from collections.abc import AsyncIterator, Callable
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -32,6 +33,9 @@ IPAddress = ipaddress.IPv4Address | ipaddress.IPv6Address
 CONNECT_TIMEOUT = 45.0
 POLL_INTERVAL = 5.0
 _HEADER = struct.Struct(">II")
+#: Set in the task of a job that has to end. It may connect despite the kill switch,
+#: because stopping work is what the kill switch is for.
+ENDING: ContextVar[bool] = ContextVar("ending", default=False)
 
 
 class NetdClient:
@@ -187,6 +191,10 @@ class TunnelManager:
 
     # -- state ---------------------------------------------------------------
 
+    def _refuse_if_frozen(self) -> None:
+        if self.frozen and not ENDING.get():
+            raise kill_switch()
+
     def _entry(self, ref: VpnRef) -> _Tunnel:
         tunnel = self._tunnels.setdefault(ref.id, _Tunnel(ref))
         tunnel.ref = ref
@@ -250,8 +258,7 @@ class TunnelManager:
 
     async def _ensure_up(self, tunnel: _Tunnel) -> None:
         async with tunnel.lock:
-            if self.frozen:
-                raise kill_switch()
+            self._refuse_if_frozen()
             if tunnel.state == "up":
                 return
             if tunnel.state != "degraded":
@@ -373,14 +380,14 @@ class TunnelManager:
                         log.exception("supervision of vpn %s failed", tunnel.ref.id)
 
     async def _supervise(self, tunnel: _Tunnel) -> None:
-        needed = tunnel.ref.always_on or tunnel.leases > 0
+        needed = tunnel.leases > 0 or (tunnel.ref.always_on and not self.frozen)
         if tunnel.state in ("up", "degraded", "connecting"):
             await self._refresh(tunnel)
             if not needed:
                 idle = time.time() - (tunnel.idle_since or time.time())
                 if tunnel.idle_since is None:
                     tunnel.idle_since = time.time()
-                elif idle >= tunnel.ref.idle_timeout and tunnel.leases == 0:
+                elif idle >= (0 if self.frozen else tunnel.ref.idle_timeout) and tunnel.leases == 0:
                     log.info("vpn %s idle for %ds, closing", tunnel.ref.id, idle)
                     await self._down(tunnel)
                 return
@@ -458,8 +465,7 @@ class TunnelManager:
 
     async def open_tcp(self, ref: VpnRef | None, host: str, port: int, wait: float = 15) -> socket.socket:
         """Connect to a managed server, inside its tunnel or directly. Never both."""
-        if self.frozen:
-            raise kill_switch()
+        self._refuse_if_frozen()
         loop = asyncio.get_running_loop()
         if ref is None:
             try:

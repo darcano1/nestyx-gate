@@ -68,7 +68,8 @@ access, and vulnerabilities in the Linux kernel, OpenSSH, OpenVPN or WireGuard.
 * An approval covers one exact request, once, for a limited time. The hash
   includes the server's address, account, VPN and host keys, the policy and the
   final command or workflow script: if any of them changes, the approval is void.
-  The person who decides sees the complete text, or the request is refused.
+  The person who decides sees the complete text, or the request is refused. For a
+  large upload the text is its SHA-256 checksum, and any other content is refused.
 * In `restricted` mode, `{path}` arguments and working directories are resolved on
   the server before the check, so a link inside an allowed directory does not lead
   out of it. If the path cannot be resolved, the command does not run.
@@ -91,6 +92,8 @@ access, and vulnerabilities in the Linux kernel, OpenSSH, OpenVPN or WireGuard.
 * The configuration that runs is generated from validated values. The uploaded
   text is never executed or written to disk.
 * `openvpn` runs with `script-security 0`, no capabilities, its own user.
+* The server certificate is always checked for its purpose (`remote-cert-tls`) or
+  its exact name. Otherwise another client of the same VPN could pose as the server.
 
 ### T5 – Route leakage and pivoting
 * A tunnel namespace contains no device other than the tunnel, so there is no
@@ -129,14 +132,23 @@ access, and vulnerabilities in the Linux kernel, OpenSSH, OpenVPN or WireGuard.
 * `executor`: holds the vault. This is the most valuable target, which is why it
   has no network listener and accepts one local peer.
 * `openvpn`: unprivileged; holds only its own tunnel. netd accepts a management
-  connection only from the exact process it started.
+  connection only from the exact process it started. The process has to use the
+  network of the gateway, so an nftables rule limits it to the addresses and ports
+  of its own VPN server: not the local network, not the gateway's own services. The
+  group id differs per tunnel, so it may not trace the process of another one. If
+  other software on the host runs `nft flush ruleset`, this rule is missing until
+  the next OpenVPN tunnel starts; the isolation of the tunnels does not depend on it.
 * `netd`: privileged; reachable only from the executor through five methods.
 
 ### T9 – Loss of control
 * The kill switch closes every connection and tunnel in the executor and blocks
   new work until an administrator releases it. It survives restarts.
 * Disabling an agent or revoking a token cancels its commands, sessions, jobs and
-  file transfers, including detached jobs on the remote host when it is reachable.
+  file transfers, including detached jobs on the remote host.
+* A detached job counts as stopped only when its server confirms that none of its
+  processes is left. If the server does not answer, the job stays listed as
+  stopping, the request survives restarts, and the gateway tries again, with the
+  kill switch active too. The job also ends by itself shortly after its time limit.
 * A policy, grant or group change ends work of a kind the agent may no longer do.
 * If the executor is down when you press the kill switch, new work is blocked at
   once and the dashboard says that running work is not confirmed as stopped. The
@@ -158,6 +170,13 @@ access, and vulnerabilities in the Linux kernel, OpenSSH, OpenVPN or WireGuard.
   in an unknown format would be in the audit log.
 * Files downloaded as `base64` or through a transfer link are passed on unchanged.
   Redaction applies to text only.
+* An agent with a full shell can start processes that leave the process group of its
+  job, or schedule work for later, like anyone with that account. Stopping a job does
+  not find them. Processes of another user, for example after `sudo`, are found but
+  cannot be ended; the job is then reported as `lost`, `still_running`.
+* Agents that use the same account on a server can read and change each other's files,
+  including the output of running jobs in `~/.nestyx-gate/jobs`. Use one account per
+  agent where that matters.
 * Narrowing the list of allowed commands does not end a command already running.
 * Restarting netd tears down tunnels. Detached jobs continue remotely and are
   reattached.

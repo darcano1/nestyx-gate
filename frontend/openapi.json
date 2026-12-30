@@ -804,6 +804,7 @@
      "kind": {
       "enum": [
        "command",
+       "diagnostic",
        "job",
        "workflow",
        "session"
@@ -846,6 +847,17 @@
       "title": "State",
       "type": "string"
      },
+     "stop_requested": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Stop Requested"
+     },
      "timeout": {
       "title": "Timeout",
       "type": "integer"
@@ -878,6 +890,7 @@
      "command",
      "state",
      "reason",
+     "stop_requested",
      "exit_code",
      "timeout",
      "started_at",
@@ -1234,13 +1247,18 @@
       "title": "Ok",
       "type": "boolean"
      },
+     "unconfirmed": {
+      "title": "Unconfirmed",
+      "type": "integer"
+     },
      "worker_reached": {
       "title": "Worker Reached",
       "type": "boolean"
      }
     },
     "required": [
-     "worker_reached"
+     "worker_reached",
+     "unconfirmed"
     ],
     "title": "KillSwitchOut",
     "type": "object"
@@ -4310,6 +4328,7 @@
          "items": {
           "enum": [
            "command",
+           "diagnostic",
            "job",
            "workflow",
            "session"
