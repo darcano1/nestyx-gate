@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import pwd
 import sqlite3
@@ -154,6 +155,23 @@ def test_init_never_replaces_a_lost_master_key(ready: Config) -> None:
     with pytest.raises(admin.AdminError, match="Restore the key"):
         admin.init(ready, [])
     assert not ready.master_key.exists()
+
+
+def test_default_names_of_this_machine(monkeypatch: pytest.MonkeyPatch) -> None:
+    # What ip prints with a filter: links and addresses that do not match are empty objects.
+    listing = [
+        {},
+        {
+            "ifname": "eth0",
+            "addr_info": [{"local": "192.0.2.10"}, {}, {"local": "2001:db8::a", "temporary": True}],
+        },
+    ]
+    done = subprocess.CompletedProcess([], 0, stdout=json.dumps(listing).encode())
+    monkeypatch.setattr(admin.subprocess, "run", lambda *_, **__: done)
+    names = admin.default_hosts()
+    assert "192.0.2.10" in names
+    assert None not in names
+    assert "2001:db8::a" not in names
 
 
 def test_certificate_covers_all_hosts(ready: Config) -> None:

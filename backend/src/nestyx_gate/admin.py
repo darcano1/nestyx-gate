@@ -91,13 +91,14 @@ def _running(config: Config, name: str) -> bool:
 
 def default_hosts() -> list[str]:
     """Names and addresses of this machine that other machines could use."""
-    hosts = [socket.gethostname(), socket.getfqdn()]
+    hosts: list[str | None] = [socket.gethostname(), socket.getfqdn()]
     with contextlib.suppress(OSError, ValueError, FileNotFoundError):
         listing = subprocess.run(
             ["ip", "-j", "address", "show", "scope", "global"], capture_output=True, check=True, timeout=10
         )
         for link in json.loads(listing.stdout or b"[]"):
-            hosts += [a["local"] for a in link.get("addr_info", []) if not a.get("temporary")]
+            # Addresses that the filter leaves out appear as empty objects.
+            hosts += [a.get("local") for a in link.get("addr_info", []) if not a.get("temporary")]
     return list(dict.fromkeys(h for h in hosts if h and h != "localhost.localdomain"))
 
 
