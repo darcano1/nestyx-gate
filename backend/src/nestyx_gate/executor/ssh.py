@@ -162,6 +162,9 @@ class SshPool:
                     agent_forwarding=False,
                     x11_forwarding=False,
                     gss_host=None,
+                    # Only the pinned host keys count, not CAs from a home directory.
+                    x509_trusted_certs=None,
+                    x509_trusted_cert_paths=[],
                     keepalive_interval=15,
                     keepalive_count_max=4,
                     login_timeout=25,
@@ -189,7 +192,10 @@ class SshPool:
                 "The server offers no algorithm or host key type that matches the trusted configuration.",
                 502,
             ) from None
-        except (OSError, asyncssh.Error, TimeoutError):
+        except (OSError, asyncssh.Error, TimeoutError) as exc:
+            log.warning(
+                "ssh handshake with %s failed: %s: %s", target.server_id, type(exc).__name__, str(exc)[:200]
+            )
             raise GateError("ssh_failed", "The SSH connection failed during the handshake.", 502) from None
 
     async def _run(self, entry: _Entry) -> None:

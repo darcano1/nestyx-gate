@@ -14,6 +14,8 @@ Sites A and B deliberately use the same subnet, and in both the managed server i
 
     sudo python lab/lab.py up            run until Ctrl+C
     sudo python lab/lab.py up --seed     also create an administrator, servers and an agent
+
+NESTYX_LAB_SYSTEMD=1 runs the services under the units from deploy/systemd.
 """
 
 from __future__ import annotations
@@ -41,7 +43,10 @@ SUFFIX = str(INSTANCE or "")
 PREFIX = f"ngl{SUFFIX}"
 NET = ("203.0.113", "198.51.100", "192.0.2")[INSTANCE]
 CONTROL_PORT, MCP_PORT = 8443 + 1000 * INSTANCE, 8444 + 1000 * INSTANCE
-ROOT = Path(f"/tmp/nestyx-lab{SUFFIX}")
+# Not below /tmp: the production units have a private one.
+ROOT = Path(f"/srv/nestyx-lab{SUFFIX}")
+# Run the services with the units from deploy/systemd, sandbox included.
+SYSTEMD = os.environ.get("NESTYX_LAB_SYSTEMD") == "1"
 REPO = Path(__file__).resolve().parent.parent
 PYTHON = sys.executable
 SERVICE_USERS = ("nestyx-control", "nestyx-mcp", "nestyx-exec", "nestyx-ovpn")
@@ -61,9 +66,36 @@ def ns(name: str, *argv: str, **kwargs: Any) -> str:
     return sh("ip", "netns", "exec", name, *argv, **kwargs)
 
 
+class Unit:
+    """One service under its production unit. Only paths and the start command differ."""
+
+    def __init__(self, name: str, command: list[str]) -> None:
+        self.unit = f"{PREFIX}-{name}.service"
+        skipped = ("PartOf=", "After=", "Wants=", "ExecStart=", "Restart", "RuntimeDirectory", "StateDirectory")
+        source = (REPO / "deploy" / "systemd" / f"nestyx-gate-{name}.service").read_text()
+        lines = [line for line in source.split("[Install]")[0].splitlines() if not line.startswith(skipped)]
+        lines += [
+            f"ExecStart={' '.join(command)}",
+            f"ReadWritePaths={ROOT}/run {ROOT}/var",
+            f"StandardOutput=append:{ROOT}/log/{name}.log",
+            "StandardError=inherit",
+        ]
+        Path("/run/systemd/system", self.unit).write_text("\n".join(lines) + "\n")
+        sh("systemctl", "daemon-reload")
+        sh("systemctl", "reset-failed", self.unit, check=False)
+        sh("systemctl", "start", self.unit)
+        self.pid = int(sh("systemctl", "show", "-P", "MainPID", self.unit))
+
+    def stop(self, how: int) -> None:
+        if how == signal.SIGKILL:
+            sh("systemctl", "kill", "--signal=KILL", self.unit, check=False)
+        sh("systemctl", "stop", self.unit, check=False)
+        Path("/run/systemd/system", self.unit).unlink(missing_ok=True)
+
+
 class Lab:
     def __init__(self) -> None:
-        self.processes: dict[str, subprocess.Popen[bytes]] = {}
+        self.processes: dict[str, Any] = {}
         self.keys: dict[str, str] = {}
 
     # -- network and servers -------------------------------------------------
@@ -277,9 +309,13 @@ class Lab:
     def start_service(self, name: str) -> None:
         user = {"control": "nestyx-control", "mcp": "nestyx-mcp", "executor": "nestyx-exec", "netd": "root"}[name]
         account = pwd.getpwnam(user)
+        command = [PYTHON, "-m", "nestyx_gate.cli", "--config", str(self.config), "serve", name]
+        if SYSTEMD:
+            self.processes[name] = Unit(name, command)
+            return
         self._spawn(
             name,
-            [PYTHON, "-m", "nestyx_gate.cli", "--config", str(self.config), "serve", name],
+            command,
             user=account.pw_uid,
             group=account.pw_gid,
             extra_groups=os.getgrouplist(user, account.pw_gid),
@@ -289,7 +325,9 @@ class Lab:
 
     def stop_process(self, name: str, how: int = signal.SIGTERM) -> None:
         process = self.processes.pop(name, None)
-        if process and process.poll() is None:
+        if isinstance(process, Unit):
+            process.stop(how)
+        elif process and process.poll() is None:
             os.killpg(process.pid, how)
             try:
                 process.wait(15)
@@ -333,6 +371,10 @@ class Lab:
     def down(self) -> None:
         for name in list(self.processes):
             self.stop_process(name)
+        if SYSTEMD:
+            for unit in Path("/run/systemd/system").glob(f"{PREFIX}-*.service"):
+                sh("systemctl", "stop", unit.name, check=False)
+                unit.unlink()
         for line in sh("ip", "netns", "list").splitlines():
             name = line.split()[0]
             if name.startswith(f"{PREFIX}-"):
