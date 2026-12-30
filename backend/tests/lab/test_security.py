@@ -401,7 +401,7 @@ def test_processes_cannot_reach_each_others_secrets(world: World) -> None:
         "nestyx-control": (vault, master, ca_key),
         "nestyx-mcp": (vault, master, control_db, ca_key),
         "nestyx-exec": (control_db, tls_key, ca_key),
-        "nestyx-ovpn": (vault, master, control_db, tls_key, ca_key),
+        harness.OVPN_USER: (vault, master, control_db, tls_key, ca_key),
     }
     for user, files in may_not_read.items():
         for file in files:
@@ -417,7 +417,7 @@ def test_processes_cannot_reach_each_others_secrets(world: World) -> None:
         ("nestyx-mcp", "netd"),
         ("nestyx-control", "netd"),
         ("nestyx-exec", "agent"),
-        ("nestyx-ovpn", "netd"),
+        (harness.OVPN_USER, "netd"),
         ("nobody", "agent"),
         ("root", "executor"),
     ],

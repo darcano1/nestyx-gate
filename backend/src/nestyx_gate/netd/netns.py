@@ -6,13 +6,14 @@ written to disk, so when netd exits the kernel removes the tunnels by itself.
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import os
 import re
 import socket
 import subprocess
 import threading
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 
 from .validate import NetdError
 
@@ -72,6 +73,7 @@ class Namespace:
             os.unshare(os.CLONE_NEWNET)
             return os.open("/proc/thread-self/ns/net", os.O_RDONLY | os.O_CLOEXEC)
 
+        self._lock = threading.Lock()
         try:
             self._fd = _in_thread(create)
         except OSError as exc:
@@ -82,25 +84,39 @@ class Namespace:
             ) from None
         self.run("ip", "link", "set", "dev", "lo", "up")
 
-    @property
-    def path(self) -> str:
-        return f"/proc/self/fd/{self._fd}"
+    @contextlib.contextmanager
+    def _open(self) -> Iterator[int]:
+        """A private descriptor. After close() the number may already mean another namespace."""
+        with self._lock:
+            if self._fd < 0:
+                raise NetdError("tunnel_down", "The tunnel is not active.")
+            fd = os.dup(self._fd)
+        try:
+            yield fd
+        finally:
+            os.close(fd)
 
     def run(self, *argv: str, stdin: str | None = None, check: bool = True) -> str:
-        return run(["nsenter", f"--net={self.path}", "--", *argv], stdin=stdin, fds=[self._fd], check=check)
+        with self._open() as fd:
+            return run(
+                ["nsenter", f"--net=/proc/self/fd/{fd}", "--", *argv], stdin=stdin, fds=[fd], check=check
+            )
 
     def adopt(self, device: str) -> None:
         """Move a device from the host namespace into this one."""
-        run(["ip", "link", "set", "dev", device, "netns", self.path], fds=[self._fd])
+        with self._open() as fd:
+            run(["ip", "link", "set", "dev", device, "netns", f"/proc/self/fd/{fd}"], fds=[fd])
 
     def socket(self, family: int, kind: int) -> socket.socket:
         """Create a socket that belongs to this namespace."""
 
-        def create() -> socket.socket:
-            os.setns(self._fd, os.CLONE_NEWNET)
-            return socket.socket(family, kind | socket.SOCK_CLOEXEC | socket.SOCK_NONBLOCK)
+        with self._open() as fd:
 
-        return _in_thread(create)
+            def create() -> socket.socket:
+                os.setns(fd, os.CLONE_NEWNET)
+                return socket.socket(family, kind | socket.SOCK_CLOEXEC | socket.SOCK_NONBLOCK)
+
+            return _in_thread(create)
 
     def firewall(self, device: str) -> None:
         """Only outbound TCP and DNS may leave; nothing may connect in."""
@@ -128,6 +144,7 @@ table inet nestyx_gate {{
         )
 
     def close(self) -> None:
-        if self._fd >= 0:
-            os.close(self._fd)
-            self._fd = -1
+        with self._lock:
+            if self._fd >= 0:
+                os.close(self._fd)
+                self._fd = -1

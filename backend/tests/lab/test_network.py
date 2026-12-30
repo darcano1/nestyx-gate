@@ -74,7 +74,7 @@ def test_tunnel_namespace_contains_only_the_tunnel(world: World, full: Agent) ->
 
 def test_openvpn_runs_without_privileges(full: Agent) -> None:
     full.ok("execute_command", server="site-b", command="true")
-    pids = sh("pgrep", "-u", "nestyx-ovpn", "-x", "openvpn").split()
+    pids = sh("pgrep", "-u", harness.OVPN_USER, "-x", "openvpn").split()
     assert pids
     for pid in pids:
         status = dict(

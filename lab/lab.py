@@ -49,7 +49,9 @@ ROOT = Path(f"/srv/nestyx-lab{SUFFIX}")
 SYSTEMD = os.environ.get("NESTYX_LAB_SYSTEMD") == "1"
 REPO = Path(__file__).resolve().parent.parent
 PYTHON = sys.executable
-SERVICE_USERS = ("nestyx-control", "nestyx-mcp", "nestyx-exec", "nestyx-ovpn")
+# The firewall for openvpn belongs to its account, so every instance has its own.
+OVPN_USER = f"nestyx-ovpn{SUFFIX}"
+SERVICE_USERS = ("nestyx-control", "nestyx-mcp", "nestyx-exec", OVPN_USER)
 SITES = {site: f"lab{site}{SUFFIX}" for site in "abd"}
 ADMIN = ("admin", "correct-horse-battery-42")
 SERVER_PASSWORD = "synthetic-Passw0rd-lab"
@@ -295,7 +297,7 @@ class Lab:
         self.config.write_text(
             f'public_hosts = ["localhost", "127.0.0.1", "{NET}.1"]\n'
             'extra_origins = ["https://localhost:5173"]\n'
-            f'[control]\nport = {CONTROL_PORT}\n[mcp]\nport = {MCP_PORT}\n[paths]\nconfig = "{ROOT}/etc"\nstate = "{ROOT}/var"\nrun = "{ROOT}/run"\n'
+            f'[users]\nopenvpn = "{OVPN_USER}"\n[control]\nport = {CONTROL_PORT}\n[mcp]\nport = {MCP_PORT}\n[paths]\nconfig = "{ROOT}/etc"\nstate = "{ROOT}/var"\nrun = "{ROOT}/run"\n'
             f'web = "{web if web.exists() else ROOT / "web"}"\n'
         )
         self.cli("init")
@@ -444,26 +446,27 @@ def seed(lab: Lab) -> dict[str, Any]:
     staging = api.call("POST", "/groups", {"name": "Staging", "description": ""})
     home = ROOT / "home"
     web = api.server(
-        "web-01", f"{NET}.30", "labd", key["id"], name="Storefront web", environment="production",
+        "web-01", f"{NET}.30", SITES["d"], key["id"], name="Storefront web", environment="production",
         description="Public storefront behind the CDN. Runs the frontend container and nginx.",
         tags=["docker", "nginx"], group_ids=[production["id"]],
-        directories=[{"path": f"{home}/labd", "description": "Application home"}],
-        repositories=[{"path": f"{home}/labd/app", "url": "https://git.example.com/shop/storefront.git", "branch": "main", "description": "Storefront"}],
+        directories=[{"path": f"{home}/{SITES['d']}", "description": "Application home"}],
+        repositories=[{"path": f"{home}/{SITES['d']}/app", "url": "https://git.example.com/shop/storefront.git", "branch": "main", "description": "Storefront"}],
         deployment_notes="Deploy with the workflow 'Release storefront'. Never restart nginx during business hours.",
     )  # fmt: skip
     milan = api.server(
-        "milan-db", "app.internal", "laba", key["id"], wg["id"], name="Milan database host", environment="production",
+        "milan-db", "app.internal", SITES["a"], key["id"], wg["id"], name="Milan database host", environment="production",
         description="PostgreSQL primary for the Milan office.", tags=["postgresql"], group_ids=[production["id"]],
-        directories=[{"path": f"{home}/laba", "description": "Operator home"}],
+        directories=[{"path": f"{home}/{SITES['a']}", "description": "Operator home"}],
     )  # fmt: skip
     aurora = api.server(
-        "aurora-app", "10.0.0.10", "labb", key["id"], ovpn["id"], name="Aurora staging", environment="staging",
+        "aurora-app", "10.0.0.10", SITES["b"], key["id"], ovpn["id"], name="Aurora staging", environment="staging",
         description="Customer staging environment. Same address range as Milan, different VPN.",
         tags=["customer"], group_ids=[staging["id"]],
-        directories=[{"path": f"{home}/labb", "description": "Operator home"}],
+        directories=[{"path": f"{home}/{SITES['b']}", "description": "Operator home"}],
     )  # fmt: skip
     for server in (web, milan, aurora):
-        api.call("POST", f"/servers/{server['id']}/test")
+        tested = api.call("POST", f"/servers/{server['id']}/test")
+        assert tested["ok"], tested
     settings = api.call("GET", "/settings")
     api.call("PUT", "/settings", {**settings, "full_access_enabled": True})
     observer = api.call("POST", "/policies", {
@@ -482,7 +485,7 @@ def seed(lab: Lab) -> dict[str, Any]:
     full = api.call("POST", "/policies", {"name": "Full SSH access", "description": "Staging only", "mode": "full", "rules": {}})
     api.call("POST", "/workflows", {
         "name": "Release storefront", "description": "Pull a tag, build and restart the storefront",
-        "directory": f"{home}/labd", "parameters": [{"name": "tag", "description": "Version tag, for example v2.4.1", "pattern": "v[0-9]+(\\.[0-9]+){2}"}],
+        "directory": f"{home}/{SITES['d']}", "parameters": [{"name": "tag", "description": "Version tag, for example v2.4.1", "pattern": "v[0-9]+(\\.[0-9]+){2}"}],
         "steps": [
             {"name": "Fetch tag", "command": 'echo "fetching $PARAM_TAG"; sleep 1'},
             {"name": "Build image", "command": "for i in 1 2 3 4 5; do echo \"layer $i/5\"; sleep 1; done"},

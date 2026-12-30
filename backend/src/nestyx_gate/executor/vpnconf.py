@@ -524,7 +524,8 @@ class _OpenVPN:
                 out.add("error", "invalid_block", f"The content of <{name}> is not valid.")
             else:
                 self.blocks[name] = cleaned
-        if "remote-cert-tls" not in self.options and not self.x509:
+        # A name prefix alone may also match the certificate of another client.
+        if "remote-cert-tls" not in self.options and (not self.x509 or self.x509[1] == "name-prefix"):
             out.add(
                 "warning",
                 "server_not_verified",

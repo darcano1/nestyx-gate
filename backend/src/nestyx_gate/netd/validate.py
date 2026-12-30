@@ -53,9 +53,9 @@ def _address(value: Any, what: str) -> str:
         address = ipaddress.ip_address(value if isinstance(value, str) else "")
     except ValueError:
         raise _bad(what) from None
-    if address.is_unspecified or address.is_loopback or address.is_multicast:
+    if address.is_unspecified or address.is_loopback or address.is_multicast or address.is_link_local:
         raise _bad(what)
-    if isinstance(address, ipaddress.IPv6Address) and address.scope_id:
+    if isinstance(address, ipaddress.IPv6Address) and (address.scope_id or address.ipv4_mapped):
         raise _bad(what)
     return str(address)
 
@@ -226,6 +226,9 @@ def openvpn(params: Any) -> OpenVPN:
             _match(name, r"[A-Za-z0-9 _.,:=@/*-]{1,256}", "verify-x509-name"),
             _match(kind, r"name|name-prefix|subject", "verify-x509-name type"),
         )
+    if "remote-cert-tls" not in dict(options) and (verify is None or verify[1] == "name-prefix"):
+        # Otherwise any client certificate of the same CA could pose as the server.
+        raise _bad("no check of the server certificate")
     username = _secret_line(params.get("username"), "username")
     password = _secret_line(params.get("password"), "password")
     if (username is None) != (password is None):

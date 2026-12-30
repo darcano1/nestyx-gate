@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import json
 import logging
+import pwd
 import signal
 import socket
 import struct
@@ -14,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from . import validate
+from .egress import Egress
 from .tunnels import OpenVPNTunnel, Tunnel, WireGuardTunnel, remove_stale_devices
 from .validate import NetdError
 
@@ -30,6 +32,7 @@ class Netd:
         self.path = path
         self._allowed_uid = allowed_uid
         self._openvpn_user = openvpn_user
+        self._egress = Egress(pwd.getpwnam(openvpn_user).pw_uid)
         self._tunnels: dict[str, Tunnel] = {}
         self._lock = threading.Lock()
         self._stop = threading.Event()
@@ -62,7 +65,7 @@ class Netd:
             if isinstance(spec, validate.WireGuard):
                 tunnel = WireGuardTunnel(tunnel_id, spec)
             else:
-                tunnel = OpenVPNTunnel(tunnel_id, spec, self.path.parent, self._openvpn_user)
+                tunnel = OpenVPNTunnel(tunnel_id, spec, self.path.parent, self._openvpn_user, self._egress)
             self._tunnels[tunnel_id] = tunnel
         log.info("tunnel %s (%s) created", tunnel_id, kind)
         return tunnel.status(), None
@@ -173,6 +176,7 @@ class Netd:
 
     def serve(self) -> None:
         remove_stale_devices()
+        self._egress.remove()
         self.path.unlink(missing_ok=True)
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as listener:
             listener.bind(str(self.path))
@@ -189,6 +193,7 @@ class Netd:
         for tunnel in list(self._tunnels.values()):
             with contextlib.suppress(Exception):
                 tunnel.close()
+        self._egress.remove()
 
     def stop(self, *_: object) -> None:
         self._stop.set()

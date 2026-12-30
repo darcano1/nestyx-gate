@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from . import validate
+from .egress import Egress
 from .netns import Namespace, run
 from .validate import NetdError
 
@@ -132,7 +133,9 @@ class OpenVPNTunnel:
 
     kind = "openvpn"
 
-    def __init__(self, tunnel: str, params: validate.OpenVPN, run_dir: Path, user: str) -> None:
+    def __init__(
+        self, tunnel: str, params: validate.OpenVPN, run_dir: Path, user: str, egress: Egress
+    ) -> None:
         self.id = tunnel
         self.device = device_name(tunnel)
         self.started = time.time()
@@ -151,6 +154,8 @@ class OpenVPNTunnel:
         self._closing = False
         self._lock = threading.Lock()
         self._process: subprocess.Popen[bytes] | None = None
+        self._egress = egress
+        self._gid: int | None = None
         self.ns = Namespace()
         try:
             self._start()
@@ -192,7 +197,9 @@ class OpenVPNTunnel:
         return "\n".join(lines) + "\n"
 
     def _start(self) -> None:
-        uid, gid = self._account.pw_uid, self._account.pw_gid
+        # The group id is unique to this tunnel; the firewall ties it to these servers.
+        uid, gid = self._account.pw_uid, self._egress.admit(self._params.remotes)
+        self._gid = gid
         # Persistent device owned by the unprivileged user: openvpn can attach to
         # it without any capability.
         run(["ip", "tuntap", "add", "dev", self.device, "mode", "tun", "user", str(uid), "group", str(gid)])
@@ -369,6 +376,9 @@ class OpenVPNTunnel:
             if not self._adopted:
                 run(["ip", "link", "del", "dev", self.device], check=False)
             self.ns.close()
+            if self._gid is not None:
+                self._egress.release(self._gid)
+                self._gid = None
 
 
 def _is_address(value: str) -> bool:
