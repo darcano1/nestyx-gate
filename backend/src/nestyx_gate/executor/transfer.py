@@ -1,0 +1,335 @@
+"""SFTP with path authorisation. No path on the gateway is ever exposed."""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import posixpath
+import re
+import secrets
+import stat
+import tarfile
+import tempfile
+import time
+from collections.abc import AsyncIterator
+from pathlib import Path, PurePosixPath
+from typing import Any
+
+import asyncssh
+
+from ..common.errors import GateError
+from ..common.text import sanitize
+from .ssh import SshPool, Target
+
+Json = dict[str, Any]
+
+CHUNK = 256 * 1024
+MAX_ENTRIES = 1000
+MAX_ARCHIVE_FILES = 20000
+
+
+def _sftp_error(exc: asyncssh.SFTPError) -> GateError:
+    if isinstance(exc, asyncssh.SFTPNoSuchFile | asyncssh.SFTPNoSuchPath):
+        return GateError("path_not_found", "The path does not exist on the server.", 404)
+    if isinstance(exc, asyncssh.SFTPPermissionDenied):
+        return GateError("remote_permission_denied", "The SSH account may not access this path.", 403)
+    return GateError("sftp_failed", "The server refused the file operation.", 502)
+
+
+def _binary(data: str | bytes) -> bytes:
+    """Files are opened without an encoding, so AsyncSSH returns bytes."""
+    assert isinstance(data, bytes)
+    return data
+
+
+def _normalise(path: str, windows: bool) -> str:
+    if not path or "\x00" in path or len(path) > 4096:
+        raise GateError("invalid_path", "The path is not valid.")
+    if windows:
+        path = path.replace("\\", "/")
+        if re.match(r"[A-Za-z]:(/|$)", path):
+            path = "/" + path
+    return path
+
+
+def _inside(path: str, root: str, windows: bool) -> bool:
+    if windows:
+        path, root = path.lower(), root.lower()
+    root = root.rstrip("/") or "/"
+    return path == root or path.startswith(root if root == "/" else root + "/")
+
+
+class Files:
+    """File operations on one server, limited to ``roots`` (None: no limit)."""
+
+    def __init__(self, sftp: asyncssh.SFTPClient, target: Target, roots: list[str] | None) -> None:
+        self._sftp = sftp
+        self._windows = target.platform == "windows"
+        self._roots = roots
+
+    async def _real(self, path: str) -> str:
+        return str(await self._sftp.realpath(path))
+
+    async def _authorise(self, real: str) -> str:
+        """Compare fully resolved paths, so links cannot lead outside a root."""
+        if self._roots is None:
+            return real
+        for root in self._roots:
+            with contextlib.suppress(asyncssh.SFTPError):
+                if _inside(real, await self._real(_normalise(root, self._windows)), self._windows):
+                    return real
+        raise GateError(
+            "path_not_allowed",
+            "The access policy does not allow this path. describe_server lists the allowed directories.",
+            403,
+        )
+
+    async def existing(self, path: str) -> str:
+        path = _normalise(path, self._windows)
+        # realpath may accept missing files, so check existence explicitly.
+        real = await self._real(path)
+        await self._authorise(real)
+        await self._sftp.lstat(real)
+        return real
+
+    async def new(self, path: str) -> str:
+        """Resolve the parent; the last component is replaced, never followed."""
+        path = _normalise(path, self._windows)
+        parent, name = posixpath.split(path.rstrip("/"))
+        if name in ("", ".", ".."):
+            raise GateError("invalid_path", "The path must name a file or directory.")
+        real_parent = await self._real(parent or ".")
+        await self._authorise(posixpath.join(real_parent, name))
+        await self._sftp.lstat(real_parent)
+        return posixpath.join(real_parent, name)
+
+    async def listing(self, path: str) -> Json:
+        real = await self.existing(path)
+        entries: list[Json] = []
+        truncated = False
+        async for entry in self._sftp.scandir(real):
+            name = str(entry.filename)
+            if name in (".", ".."):
+                continue
+            if len(entries) >= MAX_ENTRIES:
+                truncated = True
+                break
+            mode = entry.attrs.permissions or 0
+            entries.append(
+                {
+                    "name": sanitize(name),
+                    "type": "directory"
+                    if stat.S_ISDIR(mode)
+                    else "link"
+                    if stat.S_ISLNK(mode)
+                    else "file"
+                    if stat.S_ISREG(mode)
+                    else "other",
+                    "size": entry.attrs.size,
+                    "modified_at": entry.attrs.mtime,
+                    "mode": stat.filemode(mode),
+                }
+            )
+        entries.sort(key=lambda e: (e["type"] != "directory", e["name"]))
+        return {"path": sanitize(real), "entries": entries, "truncated": truncated}
+
+    async def read(self, path: str, limit: int) -> AsyncIterator[bytes]:
+        real = await self.existing(path)
+        attrs = await self._sftp.lstat(real)
+        if not stat.S_ISREG(attrs.permissions or 0):
+            raise GateError("not_a_file", "The path is not a regular file.")
+        if (attrs.size or 0) > limit:
+            raise GateError("file_too_large", f"The file is larger than the limit of {limit} bytes.", 413)
+        sent = 0
+        async with self._sftp.open(real, "rb", encoding=None) as handle:
+            while data := _binary(await handle.read(CHUNK)):
+                sent += len(data)
+                if sent > limit:
+                    raise GateError("file_too_large", f"The file is larger than {limit} bytes.", 413)
+                yield data
+
+    async def write(self, path: str, data: AsyncIterator[bytes], limit: int, mode: int | None) -> Json:
+        """Write next to the destination, then rename, so readers never see half a file."""
+        real = await self.new(path)
+        with contextlib.suppress(asyncssh.SFTPNoSuchFile):
+            attrs = await self._sftp.lstat(real)
+            if stat.S_ISDIR(attrs.permissions or 0):
+                raise GateError("is_a_directory", "The destination is a directory; name the file.")
+            if mode is None and stat.S_ISREG(attrs.permissions or 0):
+                mode = stat.S_IMODE(attrs.permissions or 0o644)
+        parent, name = posixpath.split(real)
+        temporary = posixpath.join(parent, f".{name[:100]}.nestyx-{secrets.token_hex(4)}")
+        size = 0
+        try:
+            async with self._sftp.open(temporary, "xb", encoding=None) as handle:
+                async for chunk in data:
+                    size += len(chunk)
+                    if size > limit:
+                        raise GateError(
+                            "file_too_large", f"The upload is larger than the limit of {limit} bytes.", 413
+                        )
+                    await handle.write(chunk)
+            if mode is not None and not self._windows:
+                await self._sftp.chmod(temporary, mode & 0o777)
+            await self._replace(temporary, real)
+        except BaseException:
+            with contextlib.suppress(Exception):
+                await self._sftp.remove(temporary)
+            raise
+        return {"path": sanitize(real), "bytes": size}
+
+    async def _replace(self, source: str, destination: str) -> None:
+        try:
+            await self._sftp.posix_rename(source, destination)
+        except asyncssh.SFTPOpUnsupported:
+            with contextlib.suppress(asyncssh.SFTPNoSuchFile):
+                await self._sftp.remove(destination)
+            await self._sftp.rename(source, destination)
+
+    async def pack(self, path: str, archive: Path, limit: int) -> Json:
+        """Collect a remote directory into a local temporary archive."""
+        root = await self.existing(path)
+        if not stat.S_ISDIR((await self._sftp.lstat(root)).permissions or 0):
+            raise GateError("not_a_directory", "The path is not a directory.")
+        total = count = skipped = 0
+        base = posixpath.basename(root) or "root"
+        with tarfile.open(archive, "w:gz", compresslevel=5) as tar:
+            pending = [(root, base)]
+            while pending:
+                directory, relative = pending.pop()
+                info = tarfile.TarInfo(relative)
+                info.type, info.mode, info.mtime = tarfile.DIRTYPE, 0o755, int(time.time())
+                tar.addfile(info)
+                async for entry in self._sftp.scandir(directory):
+                    name = str(entry.filename)
+                    if name in (".", ".."):
+                        continue
+                    remote, local = posixpath.join(directory, name), f"{relative}/{name}"
+                    mode = entry.attrs.permissions or 0
+                    if stat.S_ISDIR(mode):
+                        pending.append((remote, local))
+                        continue
+                    if not stat.S_ISREG(mode):
+                        skipped += 1  # links and devices could point anywhere
+                        continue
+                    count += 1
+                    size = entry.attrs.size or 0
+                    total += size
+                    if total > limit or count > MAX_ARCHIVE_FILES:
+                        raise GateError(
+                            "directory_too_large",
+                            f"The directory exceeds {limit} bytes or {MAX_ARCHIVE_FILES} files.",
+                            413,
+                        )
+                    await self._pack_file(tar, remote, local, size, mode, entry.attrs.mtime)
+        return {"path": sanitize(root), "files": count, "bytes": total, "skipped_links": skipped}
+
+    async def _pack_file(
+        self, tar: tarfile.TarFile, remote: str, local: str, size: int, mode: int, mtime: float | None
+    ) -> None:
+        info = tarfile.TarInfo(local)
+        info.size, info.mode, info.mtime = size, stat.S_IMODE(mode) & 0o755, int(mtime or 0)
+        tar.addfile(info, None) if size == 0 else None
+        if size == 0:
+            return
+        # tarfile needs a synchronous reader; stream the exact size through a spool.
+        with tempfile.SpooledTemporaryFile(max_size=4 * CHUNK) as spool:
+            async with self._sftp.open(remote, "rb", encoding=None) as handle:
+                remaining = size
+                while remaining and (data := _binary(await handle.read(min(CHUNK, remaining)))):
+                    spool.write(data)
+                    remaining -= len(data)
+            # The file may shrink while it is read; keep the archive consistent.
+            info.size = size - remaining
+            spool.seek(0)
+            await asyncio.to_thread(tar.addfile, info, spool)
+
+    async def unpack(self, path: str, archive: Path, limit: int) -> Json:
+        """Extract an uploaded .tar.gz below ``path``, creating it if needed."""
+        root = await self.new(path)
+        with contextlib.suppress(asyncssh.SFTPNoSuchFile):
+            if stat.S_ISLNK((await self._sftp.lstat(root)).permissions or 0):
+                root = await self.existing(root)
+        try:
+            tar = tarfile.open(archive, "r:gz")  # noqa: SIM115 - closed below
+        except (tarfile.TarError, OSError, EOFError):
+            raise GateError("invalid_archive", "The upload is not a .tar.gz archive.") from None
+        with tar:
+            members = await asyncio.to_thread(self._check_archive, tar, limit)
+            await self._sftp.makedirs(root, exist_ok=True)
+            made: set[str] = {root}
+            files = total = 0
+            for member, relative in members:
+                destination = posixpath.join(root, relative)
+                parent = destination if member.isdir() else posixpath.dirname(destination)
+                if parent not in made:
+                    await self._sftp.makedirs(parent, exist_ok=True)
+                    # An existing link below the root must not lead outside it.
+                    if not _inside(await self._real(parent), await self._real(root), self._windows):
+                        raise GateError(
+                            "path_not_allowed", "A link inside the destination leads outside it.", 403
+                        )
+                    made.add(parent)
+                if member.isdir():
+                    continue
+                source = tar.extractfile(member)
+                assert source is not None
+
+                async def chunks(handle: Any = source) -> AsyncIterator[bytes]:
+                    while data := await asyncio.to_thread(handle.read, CHUNK):
+                        yield data
+
+                unrestricted = Files(self._sftp, _WINDOWS if self._windows else _POSIX, None)
+                await unrestricted.write(destination, chunks(), limit, member.mode & 0o755)
+                files += 1
+                total += member.size
+        return {"path": sanitize(root), "files": files, "bytes": total}
+
+    @staticmethod
+    def _check_archive(tar: tarfile.TarFile, limit: int) -> list[tuple[tarfile.TarInfo, str]]:
+        accepted: list[tuple[tarfile.TarInfo, str]] = []
+        total = 0
+        try:
+            for member in tar:
+                pure = PurePosixPath(member.name)
+                parts = [p for p in pure.parts if p != "."]
+                if pure.is_absolute() or ".." in parts or "\\" in member.name or "\x00" in member.name:
+                    raise GateError("unsafe_archive", "The archive contains a path outside its root.")
+                if not member.isdir() and not member.isreg():
+                    raise GateError(
+                        "unsafe_archive",
+                        "The archive contains links or devices. Pack files and directories only.",
+                    )
+                if not parts:
+                    continue
+                total += member.size
+                if total > limit or len(accepted) >= MAX_ARCHIVE_FILES:
+                    raise GateError(
+                        "directory_too_large",
+                        f"The archive expands beyond {limit} bytes or has too many files.",
+                        413,
+                    )
+                accepted.append((member, "/".join(parts)))
+        except (tarfile.TarError, OSError, EOFError):
+            raise GateError("invalid_archive", "The archive is damaged.") from None
+        return accepted
+
+
+def _fake_target(platform: str) -> Target:
+    return Target("", "", 22, "", "key", "", (), platform, False, None)
+
+
+_POSIX, _WINDOWS = _fake_target("linux"), _fake_target("windows")
+
+
+@contextlib.asynccontextmanager
+async def open_files(pool: SshPool, target: Target, roots: list[str] | None) -> AsyncIterator[Files]:
+    try:
+        async with pool.use(target) as connection, connection.start_sftp_client() as sftp:
+            yield Files(sftp, target, roots)
+    except asyncssh.SFTPError as exc:
+        raise _sftp_error(exc) from None
+    except asyncssh.ChannelOpenError:
+        raise GateError("sftp_unavailable", "The server does not offer SFTP.", 502) from None
+    except asyncssh.Error:
+        raise GateError("connection_lost", "The connection to the server was lost.", 502) from None

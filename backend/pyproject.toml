@@ -1,0 +1,82 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "nestyx-gate"
+version = "0.1.0"
+description = "Self-hosted infrastructure access gateway for AI agents"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+authors = [{ name = "Nestyx Gate contributors" }]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Security",
+  "Topic :: System :: Systems Administration",
+]
+dependencies = [
+  "mcp>=2.4,<3",
+  "asyncssh>=2.25,<3",
+  "fastapi>=0.170,<1",
+  "uvicorn>=0.58,<1",
+  "pydantic>=2.14,<3",
+  "cryptography>=51",
+  "argon2-cffi>=25.1",
+  "dnspython>=2.9,<3",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=9.2", "pytest-asyncio>=1.5", "ruff>=0.17", "mypy>=2.5", "httpx>=0.29", "pip-audit>=2.10"]
+
+[project.scripts]
+nestyx-gate = "nestyx_gate.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/darcano1/nestyx-gate"
+Documentation = "https://github.com/darcano1/nestyx-gate/tree/main/docs"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/nestyx_gate"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "S", "ASYNC", "RUF", "PTH", "SIM", "C4"]
+ignore = [
+  "S101",   # asserts are used for invariants and in tests
+  "S603",   # argv arrays only; enforced by review and tests
+  "S607",   # tools are resolved by netd.commands
+  "SIM105",
+  "E501",     # the formatter decides
+  "ASYNC109", # these timeouts belong to the remote operation
+  "SIM108",
+  "RUF012",
+  "B008",   # FastAPI dependency defaults
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "ASYNC", "PTH", "B"]
+
+[tool.mypy]
+packages = ["nestyx_gate"]
+mypy_path = "src"
+python_version = "3.12"
+strict = true
+warn_unreachable = true
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["asyncssh.*"]
+follow_untyped_imports = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests/unit"]
+addopts = "-ra"
