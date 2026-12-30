@@ -7,8 +7,8 @@ Wants=network-online.target
 
 [Service]
 Type=exec
-User=root
-Group=root
+# Runs as root because User= is absent. Do not write 'User=root': systemd then
+# removes CAP_SETUID from the process and openvpn cannot be started unprivileged.
 ExecStart=/opt/nestyx-gate/current/venv/bin/nestyx-gate serve netd
 Restart=on-failure
 RestartSec=3
