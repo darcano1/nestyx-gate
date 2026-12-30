@@ -72,8 +72,10 @@ access, and vulnerabilities in the Linux kernel, OpenSSH, OpenVPN or WireGuard.
   large upload the text is its SHA-256 checksum, and any other content is refused.
 * In `restricted` mode, `{path}` arguments and working directories are resolved on
   the server before the check, so a link inside an allowed directory does not lead
-  out of it. If the path cannot be resolved, the command does not run. Windows
-  servers do not resolve links; there, a path through any link is refused.
+  out of it. If the path cannot be resolved, the command does not run; only its last
+  part may be missing, for commands that create a file. OpenSSH for Windows does not
+  resolve links. There, a path through any link below the allowed directory is refused;
+  the allowed directory itself is taken as the administrator wrote it.
 * On Windows `cmd` prefers a program in the current directory to the real one. This
   is switched off outside `full` mode, so an uploaded `whoami.bat` is not run.
 * A transfer link is worth no more than the token that requested it. Revocation,

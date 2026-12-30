@@ -96,16 +96,33 @@ def _component(name: str) -> str:
     return name
 
 
+#: Names that Windows gives to devices in every directory.
+_DEVICE = re.compile(
+    r"(con|prn|aux|nul|conin\$|conout\$|(com|lpt)[0-9\u00b9\u00b2\u00b3]) *(\.|$)", re.IGNORECASE
+)
+
+
+def _windows_name(name: str) -> bool:
+    """Whether Windows takes this name literally.
+
+    ``name:stream`` and ``name::$INDEX_ALLOCATION`` are further names of the same thing,
+    and a final dot or space is dropped.
+    """
+    return ":" not in name and name[-1:] not in (".", " ") and not _DEVICE.match(name)
+
+
 def _normalise(path: str, windows: bool) -> str:
     if not path or "\x00" in path or len(path) > 4096:
         raise GateError("invalid_path", "The path is not valid.")
     if windows:
         path = path.replace("\\", "/")
-        if re.match(r"[A-Za-z]:(/|$)", path):
-            path = "/" + path
-        # 'name:stream' and 'name::$INDEX_ALLOCATION' are further names of the same thing.
-        if ":" in re.sub(r"^/[A-Za-z]:", "", path):
-            raise GateError("invalid_path", "On Windows a colon may only follow the drive letter.")
+        drive = re.match(r"/?([A-Za-z]:)(?=/|$)", path)
+        rest = path[drive.end() :] if drive else path
+        if not all(part in ("", ".", "..") or _windows_name(part) for part in rest.split("/")):
+            raise GateError(
+                "invalid_path", "The path contains a name that has a special meaning on Windows servers."
+            )
+        path = f"/{drive[1].upper()}{rest}" if drive else path
     return path
 
 
@@ -114,9 +131,8 @@ def _native(path: str) -> str:
     return (path[1:] if re.match(r"/[A-Za-z]:", path) else path).replace("/", "\\")
 
 
-def _inside(path: str, root: str, windows: bool) -> bool:
-    if windows:
-        path, root = path.lower(), root.lower()
+def _inside(path: str, root: str) -> bool:
+    # Upper and lower case count, also on Windows: directories there may distinguish them.
     root = root.rstrip("/") or "/"
     return path == root or path.startswith(root if root == "/" else root + "/")
 
@@ -129,12 +145,12 @@ $input | ForEach-Object {
   try {
     $path = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($_))
     $a = [IO.File]::GetAttributes($path)
-    $answer = 'plain'
+    $link = $false
     if ($a -band [IO.FileAttributes]::ReparsePoint) {
-      if (($a -band [IO.FileAttributes]::Directory) -or (Get-Item -LiteralPath $path -Force).LinkType) {
-        $answer = 'link'
-      }
+      $link = ($a -band [IO.FileAttributes]::Directory) -or
+        (Get-Item -LiteralPath $path -Force -ErrorAction Stop).LinkType
     }
+    if ($link) { $answer = 'link' } else { $answer = 'plain' }
   } catch [IO.FileNotFoundException], [IO.DirectoryNotFoundException] { $answer = 'missing' } catch { }
   [Console]::Out.WriteLine($answer)
 }
@@ -210,7 +226,7 @@ class Files:
         except asyncssh.SFTPError:
             plain = posixpath.normpath(path)
             if self._roots is not None and not any(
-                _inside(plain, _normalise(root, self._windows), self._windows) for root in self._roots
+                _inside(plain, _normalise(root, self._windows)) for root in self._roots
             ):
                 raise _not_allowed() from None
             raise
@@ -225,7 +241,7 @@ class Files:
         for root in self._roots:
             with contextlib.suppress(asyncssh.SFTPError):
                 base = await self._real(_normalise(root, self._windows))
-                if _inside(real, base, self._windows) and not await self._through_link(base, followed):
+                if _inside(real, base) and not await self._through_link(base, followed):
                     return
         raise _not_allowed()
 
@@ -280,7 +296,7 @@ class Files:
             except asyncssh.SFTPNoSuchFile:
                 await self._sftp.mkdir(path)
             real = await self._real(path)
-            leaves = not _inside(real, await self._real(root), self._windows)
+            leaves = not _inside(real, await self._real(root))
             if leaves or (self._links and await self._links.is_link(path)):
                 raise GateError("path_not_allowed", "A link inside the destination leads outside it.", 403)
             if not stat.S_ISDIR((await self._sftp.lstat(real)).permissions or 0):
@@ -413,14 +429,12 @@ class Files:
                     _component(name)
                     remote, local = posixpath.join(directory, name), f"{relative}/{name}"
                     mode = entry.attrs.permissions or 0
-                    if stat.S_ISDIR(mode):
-                        if self._links and await self._links.is_link(remote):
-                            skipped += 1
-                        else:
-                            pending.append((remote, local))
-                        continue
-                    if not stat.S_ISREG(mode):
+                    known = stat.S_ISDIR(mode) or stat.S_ISREG(mode)
+                    if not known or (self._links and await self._links.is_link(remote)):
                         skipped += 1  # links and devices could point anywhere
+                        continue
+                    if stat.S_ISDIR(mode):
+                        pending.append((remote, local))
                         continue
                     files += 1
                     size = entry.attrs.size or 0
@@ -461,7 +475,7 @@ class Files:
         except (tarfile.TarError, OSError, EOFError):
             raise GateError("invalid_archive", "The upload is not a .tar.gz archive.") from None
         with tar:
-            members = await asyncio.to_thread(self._check_archive, tar, limit)
+            members = await asyncio.to_thread(self._check_archive, tar, limit, self._windows)
             try:
                 await self._sftp.lstat(root)
             except asyncssh.SFTPNoSuchFile:
@@ -488,7 +502,7 @@ class Files:
         return {"path": self._shown(root), "files": files, "bytes": total}
 
     @staticmethod
-    def _check_archive(tar: tarfile.TarFile, limit: int) -> list[tuple[tarfile.TarInfo, str]]:
+    def _check_archive(tar: tarfile.TarFile, limit: int, windows: bool) -> list[tuple[tarfile.TarInfo, str]]:
         accepted: list[tuple[tarfile.TarInfo, str]] = []
         total = 0
         try:
@@ -497,6 +511,10 @@ class Files:
                 parts = [p for p in pure.parts if p != "."]
                 if pure.is_absolute() or ".." in parts or "\\" in member.name or "\x00" in member.name:
                     raise GateError("unsafe_archive", "The archive contains a path outside its root.")
+                if windows and not all(_windows_name(p) for p in parts):
+                    raise GateError(
+                        "unsafe_archive", "The archive contains a name that Windows does not take literally."
+                    )
                 if not member.isdir() and not member.isreg():
                     raise GateError(
                         "unsafe_archive",

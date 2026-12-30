@@ -9,6 +9,8 @@ from __future__ import annotations
 import base64
 import ntpath
 import posixpath
+import tarfile
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -17,7 +19,7 @@ import pytest
 
 from nestyx_gate.common.errors import GateError
 from nestyx_gate.executor.ssh import Target, windows_shell
-from nestyx_gate.executor.transfer import Files, WindowsLinks
+from nestyx_gate.executor.transfer import Files, WindowsLinks, _windows_name
 
 DIRECTORY, FILE = 0o040700, 0o100600
 TREE = {
@@ -88,7 +90,7 @@ async def refused(work: Any) -> str:
 async def test_allowed_paths() -> None:
     remote = files(["D:/site/open"])
     assert await remote.existing(r"D:\site\open\sub\b.txt") == "/D:/site/open/sub/b.txt"
-    assert await remote.existing("d:/SITE/Open/a.txt") == "/d:/SITE/Open/a.txt"
+    assert await remote.existing("d:/site/open/a.txt") == "/D:/site/open/a.txt"
     assert await remote.new("D:/site/open/sub/new.txt") == "/D:/site/open/sub/new.txt"
     # Commands get backslashes: 'type D:/site' would be a syntax error in cmd.
     assert await remote.resolve("D:/site/open/a.txt") == r"D:\site\open\a.txt"
@@ -102,6 +104,7 @@ async def test_allowed_paths() -> None:
         "D:/site/open/junction",
         "D:/site/open/junction/secret.txt",
         "D:/site/open/JUNCTION/secret.txt",
+        "D:/site/OPEN/a.txt",  # may be another directory
         "D:/site/open/junction/missing.txt",
         "//?/D:/site/closed/secret.txt",
         "D:site/closed/secret.txt",
@@ -115,7 +118,21 @@ async def test_no_way_out(path: str) -> None:
         assert await refused(remote.new(path)) in ("path_not_allowed", "invalid_path")
 
 
-@pytest.mark.parametrize("name", ["junction::$INDEX_ALLOCATION/secret.txt", "a.txt:stream", "a.txt::$DATA"])
+@pytest.mark.parametrize(
+    "name",
+    [
+        "junction::$INDEX_ALLOCATION/secret.txt",
+        "a.txt:stream",
+        "a.txt::$DATA",
+        "junction /secret.txt",
+        "junction.",
+        "CON",
+        "sub/nul.txt",
+        "com1",
+        "LPT\u00b9 .log",
+        "conin$",
+    ],
+)
 async def test_no_second_names(name: str) -> None:
     for roots in (["D:/site/open"], None):
         assert await refused(files(roots).existing(f"D:/site/open/{name}")) == "invalid_path"
@@ -133,6 +150,20 @@ async def test_no_answer_means_no(answer: bytes) -> None:
         assert await remote.existing("D:/site/open/a.txt")
     else:
         assert await refused(remote.existing("D:/site/open/a.txt")) == "links_not_checked"
+
+
+def test_names_that_only_look_special() -> None:
+    for name in ("console.log", "nullable.cs", ".env", "com", "com10.txt", "a.b", "auxiliary"):
+        assert _windows_name(name), name
+
+
+async def test_an_archive_with_special_names_changes_nothing(tmp_path: Path) -> None:
+    archive = tmp_path / "a.tar.gz"
+    with tarfile.open(archive, "w:gz") as tar:
+        for name in ("good.txt", "bad:stream"):
+            tar.addfile(tarfile.TarInfo(name))
+    # The fake server cannot write, so an attempt would fail differently.
+    assert await refused(files(None).unpack("D:/site/open/sub", archive, 1000)) == "unsafe_archive"
 
 
 async def test_one_process_for_all_questions() -> None:

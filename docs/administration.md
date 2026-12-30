@@ -42,12 +42,13 @@ them. Agents do not see the address, the port, the user name or the VPN.
 
 **Windows** servers with OpenSSH support commands, terminals and files. Jobs end
 if the connection drops, and workflows are not available. The default shell of
-OpenSSH may be `cmd` or PowerShell. Three things differ under a policy with allowed
+OpenSSH may be `cmd` or PowerShell. Some things differ under a policy with allowed
 directories:
 
 * Paths that lead through a symbolic link, junction or mount point below an allowed
   directory are refused, because OpenSSH for Windows does not tell where they lead.
   To allow such a place, add its own path to the policy.
+* Upper and lower case count when a path is compared with an allowed directory.
 * The gateway asks Windows PowerShell on the server about links. Without it, access
   to files is refused.
 * Write `sc.exe`, not `sc`, in allowed commands: in PowerShell `sc` writes a file.
