@@ -15,7 +15,7 @@ import pytest
 
 import lab as harness
 
-from .conftest import Agent, World
+from .conftest import Agent, World, drop_connections
 
 ROOT = harness.ROOT
 
@@ -283,7 +283,7 @@ def test_changed_host_key_blocks_the_connection(world: World) -> None:
     log = ROOT / "log" / "sshd-d.log"
     lab.start_sshd("d", fresh_key=True)
     time.sleep(1)
-    os.system("pkill -KILL -f 'sshd-session: labd2'")
+    drop_connections("d")
     before = log.stat().st_size
     result = api.call("POST", f"/servers/{server_id}/test")
     assert (result["ok"], result["code"]) == (False, "host_key_mismatch")

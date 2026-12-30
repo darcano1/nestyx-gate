@@ -16,7 +16,7 @@ import pytest
 
 import lab as harness
 
-from .conftest import Agent, World
+from .conftest import Agent, World, drop_connections
 
 
 def remote(world: World, site: str) -> Path:
@@ -116,8 +116,7 @@ def test_job_survives_a_dropped_connection(world: World, full: Agent) -> None:
         "job_id"
     ]
     time.sleep(4)
-    # Ends the listener and every open connection of this server.
-    os.system("pkill -KILL -u labd2 sshd-session; pkill -KILL -f 'sshd: labd2'")
+    drop_connections("d")
     done = full.wait_job(job, 90)
     assert done["status"] == "succeeded"
     assert done["stdout"].split() == [str(i) for i in range(1, 21)]

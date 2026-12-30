@@ -28,6 +28,11 @@ import lab as harness
 _names = itertools.count(1)
 
 
+def drop_connections(site: str) -> None:
+    """End every open connection of this server. The processes are called sshd-session since OpenSSH 9.8."""
+    os.system(f"pkill -KILL -f '^sshd(-session)?: {harness.SITES[site]}[ @]'")
+
+
 class Agent:
     """An MCP client that speaks plain JSON-RPC."""
 

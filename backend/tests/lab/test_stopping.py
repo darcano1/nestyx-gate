@@ -19,7 +19,7 @@ import lab as harness
 from nestyx_gate.netd.netns import Namespace
 from nestyx_gate.netd.validate import NetdError
 
-from .conftest import World
+from .conftest import World, drop_connections
 
 
 def running(pattern: str) -> bool:
@@ -29,9 +29,8 @@ def running(pattern: str) -> bool:
 @contextmanager
 def unreachable(world: World) -> Iterator[None]:
     """The server without a VPN stops answering; what runs on it goes on."""
-    user = harness.SITES["d"]
     world.lab.stop_process("sshd-d")
-    os.system(f"pkill -KILL -u {user} sshd-session; pkill -KILL -f 'sshd: {user}'")
+    drop_connections("d")
     try:
         yield
     finally:
