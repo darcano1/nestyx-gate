@@ -251,11 +251,11 @@ db() { cat "$R/var/lib/nestyx-gate/control/control.db"; }
 }
 
 @test "rollback is refused when the master key was replaced since" {
+    # Like the gateway: a new file, because nobody may write to the old one.
+    replace_key() { printf '%s synthetic\n' "$@" >"$T/key" && mv -f "$T/key" "$R/etc/nestyx-gate/master.key"; }
     inst 0.1.0 install
     inst 0.2.0 upgrade
-    printf 'bbbbbbbb synthetic\naaaaaaaa synthetic\n' >"$R/etc/nestyx-gate/master.key"
-    cp "$R/etc/nestyx-gate/master.key" "$T/both"
-    echo "bbbbbbbb synthetic" >"$R/etc/nestyx-gate/master.key"
+    replace_key bbbbbbbb
     : >"$CALLS"
     inst 0.2.0 rollback --yes
     echo "$output"
@@ -264,7 +264,7 @@ db() { cat "$R/var/lib/nestyx-gate/control/control.db"; }
     [ "$(active)" = 0.2.0 ]
     [ "$(grep -c '^systemctl' "$CALLS")" -eq 0 ] # nothing was stopped
     # While both keys are present the copy is still readable.
-    cp "$T/both" "$R/etc/nestyx-gate/master.key"
+    replace_key bbbbbbbb aaaaaaaa
     inst 0.2.0 rollback --yes
     [ "$status" -eq 0 ]
     [ "$(active)" = 0.1.0 ]
