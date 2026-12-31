@@ -1,7 +1,7 @@
 # Status
 
 What was tested, how, and what was not. A feature counts as done only when a test
-or a recorded check exercises it. Last update: 2026-12-31, before release 0.1.0.
+or a recorded check exercises it. Last update: 2026-12-31, release 0.1.0.
 
 ## Tested automatically
 
@@ -30,6 +30,9 @@ runs the lab on every change, on Ubuntu 24.04 for amd64 and arm64.
 
 ## Checked by hand
 
+* The files of release 0.1.0 as GitHub built them: their signatures and contents, and that
+  a build of the same commit on another machine on the same day gives the same bytes. The
+  amd64 archive passed the whole life of an installation on Debian 13 and Ubuntu 24.04.
 * Claude Code 2.1.358, OpenCode 2.6.7 and Codex CLI 0.180.0 on Windows, see
   [clients.md](clients.md#verified-combinations).
 * The firewall rule for `openvpn` inside an unprivileged user namespace, as in an LXC
@@ -70,7 +73,6 @@ gateway. 2 vCPU and 2 GB RAM are comfortable for a small team.
 * A power cut in the middle of an upgrade.
 * arm64 on anything but Ubuntu 24.04, such as a Raspberry Pi.
 * **macOS servers** behind the gateway, and Windows versions other than the one above.
-* The release workflow, which first runs with the first version tag.
 * Safari itself (only its engine, WebKit, on Windows), real phones and screen readers.
 * Long operation: no gateway has run for weeks yet.
 
