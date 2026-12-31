@@ -7,7 +7,8 @@ or a recorded check exercises it. Last update: 2026-12-31, before release 0.1.0.
 
 The lab (`lab/`, `backend/tests/lab`) starts the four services with the systemd units
 of the release, and real `sshd`, WireGuard and OpenVPN servers in network namespaces.
-Tests use only the dashboard API and the MCP endpoint, like a user and an agent.
+Tests use only the dashboard API and the MCP endpoint, like a user and an agent. GitHub
+runs the lab on every change, on Ubuntu 24.04 for amd64 and arm64.
 
 | Area | What is exercised |
 | --- | --- |
@@ -24,7 +25,7 @@ Tests use only the dashboard API and the MCP endpoint, like a user and an agent.
 | Clients | the official MCP Python client over HTTP and through the connector, current and previous protocol revision |
 | Data | migrations, key rotation, encrypted backup and restore, audit chain |
 | Dashboard | Playwright in Chromium, desktop and phone size, and before a release also in Firefox and WebKit: first setup to first agent call, approvals, kill switch, servers, VPNs, keys, agents and tokens, policies, workflows, jobs, terminals, audit log, settings, accounts and roles; accessibility rules (axe) on every page in both themes |
-| Installation | `deploy/tests/lifecycle.py` on Debian 13 and Ubuntu 24.04, and by hand in both kinds of Proxmox guest: install, first agent, restart during a job, backup, upgrade with a schema change, two upgrades that fail and are undone, rollback, new master key, new certificate, restore, uninstall, move to a new machine; an agent runs a command over SSH after every step |
+| Installation | `deploy/tests/lifecycle.py` on Ubuntu 24.04 for amd64 and arm64 on every change, on Debian 13 before a release, and by hand in both kinds of Proxmox guest: install, first agent, restart during a job, backup, upgrade with a schema change, two upgrades that fail and are undone, rollback, new master key, new certificate, restore, uninstall, move to a new machine; an agent runs a command over SSH after every step |
 | Installer scripts | `install.sh` and the Proxmox scripts against simulated system commands |
 
 ## Checked by hand
@@ -67,9 +68,9 @@ gateway. 2 vCPU and 2 GB RAM are comfortable for a small team.
 * **Proxmox VE** 8.4, clusters and shared storage such as Ceph or NFS. The drafts in
   `deploy/community-scripts` have never been run.
 * A power cut in the middle of an upgrade.
-* **arm64** at runtime.
+* arm64 on anything but Ubuntu 24.04, such as a Raspberry Pi.
 * **macOS servers** behind the gateway, and Windows versions other than the one above.
-* The GitHub workflows, which first run after publication.
+* The release workflow, which first runs with the first version tag.
 * Safari itself (only its engine, WebKit, on Windows), real phones and screen readers.
 * Long operation: no gateway has run for weeks yet.
 
