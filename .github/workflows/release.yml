@@ -20,7 +20,7 @@ jobs:
         run: |
           version="$(python3 -c 'import tomllib; print(tomllib.load(open("backend/pyproject.toml", "rb"))["project"]["version"])')"
           test "v$version" = "$GITHUB_REF_NAME"
-          grep -q "^## \[$version\]" CHANGELOG.md
+          python3 -I deploy/release-notes.py "$version"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
@@ -59,5 +59,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version="${GITHUB_REF_NAME#v}"
-          awk -v v="$version" '/^## \[/{p=index($0,"[" v "]")} p' CHANGELOG.md >notes.md
+          python3 -I deploy/release-notes.py "$version" >notes.md
           gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Nestyx Gate $version" --notes-file notes.md dist/*
