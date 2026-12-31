@@ -6,7 +6,7 @@ versions may contain breaking changes.
 
 ## [Unreleased]
 
-## [0.1.0] - unreleased
+## [0.1.0] - 2026-12-31
 
 First version.
 
@@ -30,3 +30,6 @@ First version.
   rollback.
 
 What was tested and what was not is listed in [docs/STATUS.md](docs/STATUS.md).
+
+[Unreleased]: https://github.com/darcano1/nestyx-gate/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/darcano1/nestyx-gate/releases/tag/v0.1.0

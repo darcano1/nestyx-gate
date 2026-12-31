@@ -25,7 +25,19 @@ sha256sum --check --ignore-missing SHA256SUMS
 
 Continue only if the tarball is reported `OK`. The checksum file comes from the
 same place as the tarball: it detects corruption and a swapped download, not a
-compromised release account. Releases are not signed yet.
+compromised release account.
+
+The release workflow also signs where each file comes from. With the
+[GitHub CLI](https://cli.github.com), signed in to any account, check that this
+repository built your tarball:
+
+```bash
+gh attestation verify "nestyx-gate-$VERSION-linux-$ARCH.tar.gz" \
+    --repo darcano1/nestyx-gate \
+    --signer-workflow darcano1/nestyx-gate/.github/workflows/release.yml
+```
+
+This ties the file to a public commit. It does not say that the commit is good.
 
 ## 2. Install
 

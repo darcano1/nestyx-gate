@@ -14,7 +14,7 @@ dates.
 | M4 | MCP endpoint and connector | Official SDK client and three real clients connect; no secret in any answer |
 | M5 | Dashboard and onboarding | Every page works against a real gateway; Playwright; keyboard and contrast checks |
 | M6 | Installers, upgrade, rollback, backup | Exercised on a clean system, including a failed upgrade |
-| M7 | Hardening | Independent review, resource benchmark, dependency and secret scans |
+| M7 | Hardening | Security reviews (no external audit yet), resource benchmark, dependency and secret scans |
 | M8 | Publication | Documentation, screenshots, CI, signed provenance, release |
 
 ## After 0.1
