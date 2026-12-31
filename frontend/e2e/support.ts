@@ -110,10 +110,19 @@ export const test = base.extend<{ problems: string[] }>({
   problems: [
     async ({ page }, use) => {
       const problems: string[] = []
+      // Firefox and Safari hand over errors as objects without their text.
+      await page.addInitScript(() => {
+        const report = console.error
+        console.error = (...values: unknown[]) =>
+          report(...values.map((value) => (value instanceof Error ? `${value.name}: ${value.message}` : value)))
+      })
       page.on('pageerror', (error) => problems.push(`script: ${error.message}`))
       page.on('console', (message) => {
         // Chrome reports refused requests here as well; the tests check those themselves.
-        if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) {
+        const refused = message.text().startsWith('Failed to load resource')
+        // Firefox reports a font as failed when the page is left before it arrived (NS_BINDING_ABORTED).
+        const aborted = /downloadable font: download failed .* status=2152398850 /.test(message.text())
+        if (message.type() === 'error' && !refused && !aborted) {
           problems.push(`console: ${message.text()}`)
         }
       })

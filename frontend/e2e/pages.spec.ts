@@ -38,6 +38,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     test.use({ colorScheme })
 
     test('every page loads, fits the screen and is accessible', async ({ page }) => {
+      test.slow() // 26 pages
       const lab = seeded()
       await signIn(page, lab)
       for (const [path, title] of Object.entries(PAGES)) {
@@ -60,6 +61,19 @@ for (const colorScheme of ['light', 'dark'] as const) {
     })
   })
 }
+
+test('the way to stop all agents stays when the account menu cannot be loaded', async ({ page }) => {
+  const menu = /\/assets\/user-menu-/
+  await page.route(menu, (route) => route.abort())
+  await signIn(page, seeded())
+  await expect(page.getByRole('button', { name: 'Stop all agents' })).toBeVisible()
+  await page.unroute(menu)
+  const loaded = page.waitForResponse(menu)
+  await page.getByRole('button', { name: /Account menu/ }).click()
+  await loaded
+  await page.getByRole('button', { name: /Account menu/ }).click()
+  await expect(page.getByRole('menuitem', { name: 'Sign out' })).toBeVisible()
+})
 
 test('the language can be changed and is kept', async ({ page }) => {
   const lab = seeded()

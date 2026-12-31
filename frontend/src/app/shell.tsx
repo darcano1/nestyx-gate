@@ -30,7 +30,10 @@ import { AgentAccessControl, StoppedNotice } from './kill-switch'
 import { RequireSession } from './session'
 import { UserButton } from './user-button'
 
-const LazyUserMenu = lazy(() => import('./user-menu'))
+/** For a menu that could not be loaded: a click loads the page again, and the menu with it. */
+const Reload: typeof import('./user-menu').default = () => <UserButton onClick={() => window.location.reload()} />
+// A small extra must not take the shell down, and with it the way to stop all agents.
+const LazyUserMenu = lazy(() => import('./user-menu').catch(() => ({ default: Reload })))
 function UserMenu() {
   // A tap on the stand-in is kept: the menu opens as soon as it has loaded.
   const [wanted, setWanted] = useState(false)

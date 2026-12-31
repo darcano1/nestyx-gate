@@ -23,7 +23,7 @@ Tests use only the dashboard API and the MCP endpoint, like a user and an agent.
 | Secrets | stored secrets appear in no API answer, tool result, log, process list or database in clear |
 | Clients | the official MCP Python client over HTTP and through the connector, current and previous protocol revision |
 | Data | migrations, key rotation, encrypted backup and restore, audit chain |
-| Dashboard | Playwright in Chromium, desktop and phone size: first setup to first agent call, approvals, kill switch, servers, VPNs, keys, agents and tokens, policies, workflows, jobs, terminals, audit log, settings, accounts and roles; accessibility rules (axe) on every page in both themes |
+| Dashboard | Playwright in Chromium, desktop and phone size, and before a release also in Firefox and WebKit: first setup to first agent call, approvals, kill switch, servers, VPNs, keys, agents and tokens, policies, workflows, jobs, terminals, audit log, settings, accounts and roles; accessibility rules (axe) on every page in both themes |
 | Installation | `deploy/tests/lifecycle.py` on Debian 13 and Ubuntu 24.04, and by hand in both kinds of Proxmox guest: install, first agent, restart during a job, backup, upgrade with a schema change, two upgrades that fail and are undone, rollback, new master key, new certificate, restore, uninstall, move to a new machine; an agent runs a command over SSH after every step |
 | Installer scripts | `install.sh` and the Proxmox scripts against simulated system commands |
 
@@ -70,7 +70,7 @@ gateway. 2 vCPU and 2 GB RAM are comfortable for a small team.
 * **arm64** at runtime.
 * **macOS servers** behind the gateway, and Windows versions other than the one above.
 * The GitHub workflows, which first run after publication.
-* Firefox, Safari, real phones and screen readers.
+* Safari itself (only its engine, WebKit, on Windows), real phones and screen readers.
 * Long operation: no gateway has run for weeks yet.
 
 ## Reviews

@@ -24,5 +24,13 @@ export default defineConfig({
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
     { name: 'phone', testMatch: 'pages.spec.ts', use: { ...devices['Pixel 7'] } },
+    // Run these before a release: ALL_BROWSERS=1, after 'npx playwright install firefox webkit'.
+    ...(process.env.ALL_BROWSERS
+      ? [
+          { name: 'firefox', testIgnore: 'first-run.spec.ts', use: { ...devices['Desktop Firefox'] } },
+          { name: 'webkit', testIgnore: 'first-run.spec.ts', use: { ...devices['Desktop Safari'] } },
+          { name: 'iphone', testMatch: 'pages.spec.ts', use: { ...devices['iPhone 15'] } },
+        ]
+      : []),
   ],
 })
