@@ -15,7 +15,7 @@ import pytest
 
 import lab as harness
 
-from .conftest import Agent, World, drop_connections
+from .conftest import Agent, World, control_database, drop_connections
 
 ROOT = harness.ROOT
 
@@ -561,11 +561,8 @@ def test_rate_limit(world: World) -> None:
 
 
 def test_audit_chain_detects_changes(world: World) -> None:
-    import sqlite3
-
     assert world.api.call("GET", "/audit/verify")["ok"]
-    path = ROOT / "var/control/control.db"
-    with sqlite3.connect(path) as db:
+    with control_database() as db:
         seq, original = db.execute(
             "SELECT seq, actor_name FROM audit ORDER BY seq LIMIT 1 OFFSET 20"
         ).fetchone()
@@ -574,7 +571,7 @@ def test_audit_chain_detects_changes(world: World) -> None:
         checked = world.api.call("GET", "/audit/verify")
         assert (checked["ok"], checked["broken_at"]) == (False, seq)
     finally:
-        with sqlite3.connect(path) as db:
+        with control_database() as db:
             db.execute("UPDATE audit SET actor_name=? WHERE seq=?", (original, seq))
     assert world.api.call("GET", "/audit/verify")["ok"]
 

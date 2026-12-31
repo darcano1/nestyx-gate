@@ -10,7 +10,7 @@ from pathlib import Path
 
 import lab as harness
 
-from .conftest import Agent, World
+from .conftest import Agent, World, host_routes
 
 
 def sh(*argv: str) -> str:
@@ -53,7 +53,8 @@ def test_overlapping_vpns_at_the_same_time(world: World, full: Agent) -> None:
 def test_host_network_is_untouched(world: World, full: Agent) -> None:
     for site in ("site-a", "site-b"):
         full.ok("execute_command", server=site, command="true")
-    assert "10.0.0." not in sh("ip", "route", "show", "table", "all")
+    assert world.routes_before
+    assert host_routes() == world.routes_before
     assert "10.99." not in sh("ip", "address")
     assert "ngt" not in sh("ip", "-o", "link")
     # Without the gateway's sockets there is no way to the managed network.

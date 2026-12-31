@@ -3,6 +3,9 @@
 One connection, used only from the event loop thread. Statements are short, so
 running them inline is simpler and safer than sharing a pool. SQLite refuses calls
 from any other thread: two of them in one connection could mix up their results.
+
+Nothing in the gateway may open the database file other than through SQLite. Closing
+such a file drops the locks of the whole process, and SQLite relies on them.
 """
 
 from __future__ import annotations

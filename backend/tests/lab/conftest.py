@@ -6,10 +6,13 @@ talk to it only through the dashboard API and the MCP endpoint.
 
 from __future__ import annotations
 
+import contextlib
 import itertools
 import json
 import os
+import sqlite3
 import ssl
+import subprocess
 import sys
 import time
 from collections.abc import Iterator
@@ -31,6 +34,27 @@ _names = itertools.count(1)
 def drop_connections(site: str) -> None:
     """End every open connection of this server. The processes are called sshd-session since OpenSSH 9.8."""
     os.system(f"pkill -KILL -f '^sshd(-session)?: {harness.SITES[site]}[ @]'")
+
+
+@contextlib.contextmanager
+def control_database() -> Iterator[sqlite3.Connection]:
+    """Change the gateway's database behind its back.
+
+    The connection is closed at once. One that is only forgotten stays open until the
+    garbage collector runs, and loses its locks when a test reads the database files.
+    After a restart the gateway would then not see what this process writes.
+    """
+    path = harness.ROOT / "var/control/control.db"
+    with contextlib.closing(sqlite3.connect(path, timeout=10)) as db, db:
+        yield db
+
+
+def host_routes() -> list[str]:
+    """Every IPv4 route of the host. IPv6 routes carry a countdown."""
+    done = subprocess.run(
+        ["ip", "-4", "route", "show", "table", "all"], capture_output=True, text=True, check=True
+    )
+    return sorted(line.strip() for line in done.stdout.splitlines())
 
 
 class Agent:
@@ -102,6 +126,7 @@ class World:
 
     def __init__(self, lab: harness.Lab) -> None:
         self.lab = lab
+        self.routes_before = host_routes()  # no VPN is known to the gateway yet
         self.client_dir = harness.ROOT / "client"
         self.api = harness.Api()
         self.api.setup(lab.cli("setup-token").split("setup token:")[1].split()[0])

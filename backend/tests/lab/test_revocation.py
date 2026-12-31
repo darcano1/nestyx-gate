@@ -6,7 +6,6 @@ import io
 import json
 import os
 import signal
-import sqlite3
 import tarfile
 import threading
 import time
@@ -18,9 +17,7 @@ import httpx
 
 import lab as harness
 
-from .conftest import Agent, World
-
-ROOT = harness.ROOT
+from .conftest import Agent, World, control_database
 
 
 def server_body(world: World, site: str, **changes: Any) -> dict[str, Any]:
@@ -316,7 +313,7 @@ def test_stored_password_is_never_sent_elsewhere(world: World) -> None:
     foreign = api.call("GET", f"/servers/{world.servers['a']['id']}")["host_keys"]
 
     def tamper(column: str, value: Any) -> None:
-        with sqlite3.connect(ROOT / "var/control/control.db", timeout=10) as db:
+        with control_database() as db:
             db.execute(f"UPDATE servers SET {column}=? WHERE id=?", (value, server["id"]))
 
     for column, value, original in (
@@ -346,7 +343,7 @@ def test_event_stream_ends_with_the_session(world: World) -> None:
     with other.http.stream("GET", "/api/events", timeout=60) as stream:
         lines = stream.iter_lines()
         assert next(lines).startswith("retry")
-        with sqlite3.connect(ROOT / "var/control/control.db", timeout=10) as db:
+        with control_database() as db:
             db.execute("DELETE FROM web_sessions WHERE rowid=(SELECT max(rowid) FROM web_sessions)")
         stop = threading.Event()
 
