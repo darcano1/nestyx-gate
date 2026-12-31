@@ -49,27 +49,35 @@ test.describe('approvals', () => {
   })
 })
 
-test('the kill switch ends running work and refuses new requests', async ({ page, request }) => {
-  const lab = seeded()
-  const token = lab.tokens['claude-code'] ?? ''
-  await signIn(page, lab)
-  const job = await callTool(request, lab, token, 'start_job', { server: 'aurora-app', command: 'sleep 543' })
-  await expect(page.getByText('sleep 543').first()).toBeVisible()
+test.describe('the kill switch', () => {
+  // The other tests use the same gateway. Left active, it would make them fail as well.
+  test.afterEach(async ({ page }) => {
+    const { kill_switch } = await api<{ kill_switch: boolean }>(page, 'GET', '/overview')
+    if (kill_switch) await api(page, 'POST', '/kill-switch', { active: false })
+  })
 
-  await page.getByRole('button', { name: 'Stop all agents' }).click()
-  await dialog(page).getByLabel(/^Reason/).fill('Unexpected restart')
-  await expectSound(page)
-  await dialog(page).getByRole('button', { name: 'Stop all agents' }).click()
-  await expect(page.getByText('All agent access is stopped.').first()).toBeVisible()
-  await expect(page.getByText('Unexpected restart').first()).toBeVisible()
-  await expectSound(page)
-  expect((await callTool(request, lab, token, 'list_servers')).error?.code).toBe('kill_switch_active')
+  test('ends running work and refuses new requests', async ({ page, request }) => {
+    const lab = seeded()
+    const token = lab.tokens['claude-code'] ?? ''
+    await signIn(page, lab)
+    const job = await callTool(request, lab, token, 'start_job', { server: 'aurora-app', command: 'sleep 543' })
+    await expect(page.getByText('sleep 543').first()).toBeVisible()
 
-  await page.getByRole('button', { name: 'Allow agents again' }).click()
-  await dialog(page).getByRole('button', { name: 'Allow agents again' }).click()
-  await expect(page.getByRole('button', { name: 'Stop all agents' })).toBeVisible()
-  const status = await callTool(request, lab, token, 'get_job_status', { job_id: job.job_id })
-  expect(status.status).toBe('cancelled')
+    await page.getByRole('button', { name: 'Stop all agents' }).click()
+    await dialog(page).getByLabel(/^Reason/).fill('Unexpected restart')
+    await expectSound(page)
+    await dialog(page).getByRole('button', { name: 'Stop all agents' }).click()
+    await expect(page.getByText('All agent access is stopped.').first()).toBeVisible()
+    await expect(page.getByText('Unexpected restart').first()).toBeVisible()
+    await expectSound(page)
+    expect((await callTool(request, lab, token, 'list_servers')).error?.code).toBe('kill_switch_active')
+
+    await page.getByRole('button', { name: 'Allow agents again' }).click()
+    await dialog(page).getByRole('button', { name: 'Allow agents again' }).click()
+    await expect(page.getByRole('button', { name: 'Stop all agents' })).toBeVisible()
+    const status = await callTool(request, lab, token, 'get_job_status', { job_id: job.job_id })
+    expect(status.status).toBe('cancelled')
+  })
 })
 
 test.describe('servers', () => {

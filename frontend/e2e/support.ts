@@ -92,9 +92,12 @@ export async function signIn(page: Page, lab: Lab, user = lab.admin) {
 
 /** Problems a person or a screen reader would run into on the current page. */
 export async function expectSound(page: Page) {
+  // Contrast is measured as drawn: text that is still fading in would count as too pale.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze()
+  await page.emulateMedia({ reducedMotion: null })
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([])
   const [content, screen] = await page.evaluate(() => [
     document.documentElement.scrollWidth,
