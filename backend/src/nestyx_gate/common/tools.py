@@ -25,7 +25,8 @@ If a result has the status approval_required, tell the user that an administrato
 dashboard, wait with get_approval_status, then repeat the identical call with the approval_id.
 
 Commands that take longer than about 45 seconds return a job_id while they continue; follow them with \
-get_job_output. Use start_job for builds and deployments: such jobs survive a lost connection.
+get_job_output. Use start_job for builds and deployments: such jobs survive a lost connection, except on \
+Windows servers.
 
 If access is denied, do not look for a way around it. Tell the user what is missing.\
 """
@@ -224,7 +225,8 @@ TOOLS: dict[str, Tool] = {
     ),
     "start_job": Tool(
         "Start job",
-        "Run a long command or script in the background. It keeps running if the connection drops.",
+        "Run a long command or script in the background. The gateway finds it again after a lost connection, "
+        "except on Windows servers.",
         StartJob,
         destructive=True,
     ),

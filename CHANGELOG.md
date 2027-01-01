@@ -15,6 +15,12 @@ versions may contain breaking changes.
 - `system_info` and `processes` failed on Windows servers unless the account was an
   administrator, and `disk_usage` showed no sizes.
 
+### Changed
+
+- If the connection to an operation is lost, the agent and the dashboard now say
+  that its program may still be running on the server. The documentation of 0.1.0
+  said that jobs on Windows servers end in this case. They do not.
+
 ## [0.1.0] - 2026-12-31
 
 First version.

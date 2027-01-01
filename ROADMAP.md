@@ -22,6 +22,7 @@ dates.
 **Next**
 
 * Real-hardware reports: Proxmox VE, arm64, Windows and macOS servers.
+* Jobs on Windows servers that survive a lost connection, and workflows there.
 * OAuth 2.1 authorization as described by the MCP specification, next to static
   tokens.
 * SSH certificates from an external CA, and one jump host per server.

@@ -185,6 +185,9 @@ access, and vulnerabilities in the Linux kernel, OpenSSH, OpenVPN or WireGuard.
 * Agents that use the same account on a server can read and change each other's files,
   including the output of running jobs in `~/.nestyx-gate/jobs`. Use one account per
   agent where that matters.
+* Commands, and on Windows servers jobs too, depend on their connection. If it breaks,
+  the gateway reports them as `lost`. Their programs may go on, and neither the time
+  limit nor the kill switch reaches them any more.
 * Narrowing the list of allowed commands does not end a command already running.
 * Restarting netd tears down tunnels. Detached jobs continue remotely and are
   reattached.

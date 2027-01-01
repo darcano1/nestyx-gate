@@ -91,6 +91,8 @@ def test_processes_of_another_user_are_reported(world: World) -> None:
         world.wait(lambda: agent.ok("get_job_status", job_id=job)["status"] != "running", 60, "given up")
         final = agent.ok("get_job_status", job_id=job)
         assert (final["status"], final["reason"]) == ("lost", "still_running")
+        assert "may still be running" in final["message"]
+        assert "may still be running" in agent.ok("get_job_output", job_id=job)["message"]
         assert running("as-root -I -S")
     finally:
         os.system("pkill -KILL -f 'as-root -I -S'")
