@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "nestyx-gate-connect"
-version = "0.1.0"
+version = "0.1.1"
 description = "stdio bridge for connecting MCP clients to a Nestyx Gate"
 readme = "README.md"
 requires-python = ">=3.9"

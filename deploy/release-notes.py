@@ -12,9 +12,10 @@ import sys
 from pathlib import Path
 
 INSTALL = (
-    "### Install\n\n"
+    "### Install or upgrade\n\n"
     "Take the archive for your architecture and follow the "
-    "[installation guide](docs/installation.md). It also shows how to verify the download.\n"
+    "[installation guide](docs/installation.md). It also shows how to verify the download. "
+    "The same archive [upgrades](docs/upgrade-and-backup.md) an existing gateway.\n"
 )
 #: Lines that never continue the one before: headings, list items, code fences.
 STARTS = re.compile(r"\s*(#|[-*] |\d+\. |```)")

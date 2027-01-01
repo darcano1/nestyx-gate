@@ -6,6 +6,10 @@ versions may contain breaking changes.
 
 ## [Unreleased]
 
+## [0.1.1] - 2027-01-01
+
+Fixes for macOS and Windows servers, and for accounts with zsh on any server.
+
 ### Fixed
 
 - Workflows stopped after their first step if the account on the server uses zsh,
@@ -47,5 +51,6 @@ First version.
 
 What was tested and what was not is listed in [docs/STATUS.md](docs/STATUS.md).
 
-[Unreleased]: https://github.com/darcano1/nestyx-gate/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/darcano1/nestyx-gate/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/darcano1/nestyx-gate/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/darcano1/nestyx-gate/releases/tag/v0.1.0

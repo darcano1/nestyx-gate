@@ -15,7 +15,7 @@ Take the tarball for your architecture and `SHA256SUMS` from the same release on
 the [releases page](https://github.com/darcano1/nestyx-gate/releases).
 
 ```bash
-VERSION=0.1.0   # the release you chose
+VERSION=0.1.1   # the release you chose
 ARCH=amd64      # or arm64
 base="https://github.com/darcano1/nestyx-gate/releases/download/v$VERSION"
 curl -fLO "$base/nestyx-gate-$VERSION-linux-$ARCH.tar.gz"

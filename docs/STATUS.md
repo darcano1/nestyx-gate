@@ -1,7 +1,7 @@
 # Status
 
 What was tested, how, and what was not. A feature counts as done only when a test
-or a recorded check exercises it. Last update: 2027-01-01, after release 0.1.0.
+or a recorded check exercises it. Last update: 2027-01-01, release 0.1.1.
 
 ## Tested automatically
 
@@ -41,6 +41,8 @@ server itself and through its own OpenSSH (`backend/tests/servers`), also on eve
   new Ubuntu 26.04: public download, checksum, installation, first setup in a browser,
   removal. Also the signature check of the installation guide, which refused a file with
   one changed bit.
+* An upgrade from the public files of 0.1.0 to the code of 0.1.1 and the way back, on
+  Debian 13 and Ubuntu 24.04, as part of the whole life of an installation.
 * Claude Code 2.1.358, OpenCode 2.6.7 and Codex CLI 0.180.0 on Windows, see
   [clients.md](clients.md#verified-combinations).
 * The firewall rule for `openvpn` inside an unprivileged user namespace, as in an LXC

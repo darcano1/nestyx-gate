@@ -53,7 +53,7 @@ EOF
     [ "${lines[3]}" = "- Another entry" ]
     [ "${lines[4]}" = "  - with a detail of its own." ]
     [[ "$output" == *$'```bash\nfirst command\nsecond command\n```'* ]]
-    [[ "$output" == *"### Install"* ]]
+    [[ "$output" == *"### Install or upgrade"* ]]
     [[ "$output" != *"0.2.0"* && "$output" != *"Old entry"* && "$output" != *"Not "* ]]
 }
 
@@ -62,7 +62,7 @@ EOF
     echo "$output"
     [ "$status" -eq 0 ]
     [ "${lines[0]}" = "- Old entry." ]
-    [ "${lines[1]}" = "### Install" ]
+    [ "${lines[1]}" = "### Install or upgrade" ]
 }
 
 @test "there are no release notes without a section that has a date" {

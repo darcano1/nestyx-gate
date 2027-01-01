@@ -69,7 +69,7 @@ You need a Debian 13 or Ubuntu 24.04+ machine, ideally a VM of its own: 2 vCPU,
 or an unprivileged container for you.
 
 ```bash
-VERSION=0.1.0 ARCH=amd64
+VERSION=0.1.1 ARCH=amd64
 base="https://github.com/darcano1/nestyx-gate/releases/download/v$VERSION"
 curl -fLO "$base/nestyx-gate-$VERSION-linux-$ARCH.tar.gz" -fLO "$base/SHA256SUMS"
 sha256sum --check --ignore-missing SHA256SUMS

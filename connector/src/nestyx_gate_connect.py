@@ -21,7 +21,7 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Dict, Optional
 from urllib.parse import urlsplit
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 VERSION_KEY = "io.modelcontextprotocol/protocolVersion"
 MAX_LINE = 4 * 1024 * 1024
