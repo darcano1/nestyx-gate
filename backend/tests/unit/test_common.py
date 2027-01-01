@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 import subprocess
 
 import pytest
@@ -19,6 +20,12 @@ from nestyx_gate.common.remote import (
 from nestyx_gate.common.text import MASK, Redactor, redact, redact_patterns, sanitize
 from nestyx_gate.control.workflows import render_workflow
 from nestyx_gate.executor.execution import Output
+
+#: Shells that an account on a server may have. zsh is the default on macOS.
+SHELLS = [
+    pytest.param(name, marks=pytest.mark.skipif(not shutil.which(name), reason=f"{name} is not installed"))
+    for name in ("sh", "bash", "zsh")
+]
 
 # -- templates ----------------------------------------------------------------
 
@@ -111,6 +118,14 @@ def test_templates_may_quote_special_characters() -> None:
     assert check_template("""grep "don't" 'a;b*' {start|stop} "x > y" {path}""") == [
         "grep", "don't", "a;b*", "{start|stop}", "x > y", "{path}",
     ]  # fmt: skip
+
+
+@pytest.mark.parametrize("shell", SHELLS)
+def test_words_stay_words(shell: str) -> None:
+    words = ["=ls", "a:=ls", "-o=ls", "~", "*", "{a,b}", "$HOME", "%1", "^x", "a b", "it's", "#", ";id", ""]
+    line = quote_words(["printf", "[%s]", *words])
+    done = subprocess.run([shell, "-c", line], capture_output=True, text=True, check=False)
+    assert (done.stdout, done.stderr) == ("".join(f"[{word}]" for word in words), "")
 
 
 @pytest.mark.parametrize("template", ["", "{word} x", "ls {anything}", "ls 'x", "ls {a|}", "echo a\\\\b"])
@@ -261,24 +276,34 @@ def test_output_offsets_never_split_a_character() -> None:
 # -- workflows ----------------------------------------------------------------
 
 
-def test_workflow_parameters_are_data() -> None:
+@pytest.mark.parametrize("shell", SHELLS)
+def test_workflow_parameters_are_data(shell: str) -> None:
     workflow = {
         "parameters": [{"name": "value", "pattern": ".*", "default": None}],
         "steps": [
             {"name": "it's", "command": 'printf "%s\\n" "$PARAM_VALUE"', "continue_on_error": False},
             {"name": "two", "command": "cd /; exit 0", "continue_on_error": False},
-            {"name": "three", "command": "false", "continue_on_error": True},
+            {"name": "three", "command": "exit 3", "continue_on_error": True},
             {"name": "four", "command": "echo reached", "continue_on_error": False},
+            {"name": "five", "command": "exit 5", "continue_on_error": False},
+            {"name": "six", "command": "echo never", "continue_on_error": False},
         ],
     }
-    nasty = """'; echo injected; $(echo injected) `echo injected` "x" """
-    script = render_workflow(workflow, {"value": nasty})
-    done = subprocess.run(["sh", "-c", script], capture_output=True, text=True, check=False)
-    assert done.returncode == 0
-    lines = done.stdout.splitlines()
-    assert lines[0] == "==> [1/4] it's"
-    assert lines[1] == nasty
-    assert "reached" in lines
+    for value in ("""'; echo injected; $(echo injected) `echo injected` "x" """, "=ls", "a:=ls", "~"):
+        script = render_workflow(workflow, {"value": value})
+        done = subprocess.run([shell, "-c", script], capture_output=True, text=True, check=False)
+        assert (done.returncode, done.stderr) == (5, "")
+        assert done.stdout.splitlines() == [
+            "==> [1/6] it's",
+            value,
+            "==> [2/6] two",
+            "==> [3/6] three",
+            "==> [3/6] failed with exit code 3",
+            "==> [4/6] four",
+            "reached",
+            "==> [5/6] five",
+            "==> [5/6] failed with exit code 5",
+        ]
     with pytest.raises(GateError):
         render_workflow(workflow, {"value": "a\nb"})
     with pytest.raises(GateError):

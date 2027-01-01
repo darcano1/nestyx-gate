@@ -6,6 +6,13 @@ versions may contain breaking changes.
 
 ## [Unreleased]
 
+### Fixed
+
+- Workflows stopped after their first step if the account on the server uses zsh,
+  which is the default on macOS.
+- With zsh, a word of an allowed command or the value of a workflow parameter that
+  starts with `=` was replaced by the path of a program.
+
 ## [0.1.0] - 2026-12-31
 
 First version.

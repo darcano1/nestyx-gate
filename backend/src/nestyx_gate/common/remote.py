@@ -30,6 +30,16 @@ _QUOTED = re.compile(r"""'[^']*'|"[^"$`]*"|\{[^{}\s]*\}""")
 _CHOICE = re.compile(r"[A-Za-z0-9._@:/+-]+(?:\|[A-Za-z0-9._@:/+-]+)+")
 
 
+def quote(word: str) -> str:
+    """One literal word for sh and the shells that resemble it.
+
+    zsh, the default on macOS, replaces ``=name`` by the path of that program, and in an
+    assignment ``:=name`` as well.
+    """
+    quoted = shlex.quote(word)
+    return f"'{word}'" if quoted == word and re.search("(^|:)=", word) else quoted
+
+
 def quote_words(words: list[str], windows: bool = False) -> str:
     if not words:
         raise GateError("invalid_command", "The command is empty.")
@@ -42,7 +52,7 @@ def quote_words(words: list[str], windows: bool = False) -> str:
         if not windows and _UNSAFE_WORD.search(word):
             raise GateError("invalid_command", "The command contains characters that are not allowed.")
     if not windows:
-        return shlex.join(words)
+        return " ".join(quote(word) for word in words)
     # cmd splits the arguments of its own commands at ',' and '=', PowerShell reads
     # ',' and '@' as operators.
     quoted = [f'"{word}"' if re.search("[,=@]", word) else word for word in words]

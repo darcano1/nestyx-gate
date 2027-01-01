@@ -7,13 +7,12 @@ reach the script as quoted shell variables, not by textual substitution.
 from __future__ import annotations
 
 import re
-import shlex
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from ..common.errors import GateError
-from ..common.remote import clean_path
+from ..common.remote import clean_path, quote
 from .db import Row
 
 DEFAULT_PATTERN = r"[A-Za-z0-9][A-Za-z0-9._/@:+-]{0,127}"
@@ -100,20 +99,20 @@ def render_workflow(workflow: Row, given: dict[str, Any]) -> str:
     """A POSIX script. Values are visible to the steps as ``$PARAM_NAME``."""
     values = resolve_parameters(workflow, given)
     lines = [
-        f"PARAM_{name.upper()}={shlex.quote(value)}; export PARAM_{name.upper()}"
-        for name, value in values.items()
+        f"PARAM_{name.upper()}={quote(value)}; export PARAM_{name.upper()}" for name, value in values.items()
     ]
     total = len(workflow["steps"])
     for number, step in enumerate(workflow["steps"], 1):
-        label = shlex.quote(f"==> [{number}/{total}] {step['name']}")
-        failure = shlex.quote(f"==> [{number}/{total}] failed with exit code")
+        label = quote(f"==> [{number}/{total}] {step['name']}")
+        failure = quote(f"==> [{number}/{total}] failed with exit code")
         lines += [
             f"printf '%s\\n' {label}",
             # A child shell per step: 'cd' or 'exit' in one step cannot affect the next.
-            f"sh -e -c {shlex.quote(step['command'])}",
-            "status=$?",
-            f'if [ "$status" -ne 0 ]; then printf \'%s %s\\n\' {failure} "$status"; '
-            + ("fi" if step["continue_on_error"] else 'exit "$status"; fi'),
+            f"sh -e -c {quote(step['command'])}",
+            # Not "status": zsh has a read-only variable of that name.
+            "code=$?",
+            f'if [ "$code" -ne 0 ]; then printf \'%s %s\\n\' {failure} "$code"; '
+            + ("fi" if step["continue_on_error"] else 'exit "$code"; fi'),
         ]
     lines.append("printf '%s\\n' '==> workflow finished'")
     return "\n".join(lines)
