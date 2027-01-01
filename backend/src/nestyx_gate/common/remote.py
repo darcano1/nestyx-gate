@@ -169,6 +169,36 @@ class Diagnostic:
     parameters: dict[str, str] = field(default_factory=dict)
 
 
+def _powershell(script: str) -> str:
+    """A command line for cmd and PowerShell, which both leave such a script as it is."""
+    assert not set(script) & set('$%"')
+    return f'powershell -NoProfile -NonInteractive -Command "{script}"'
+
+
+# For Windows nothing here may need an administrator. systeminfo, tasklist and the sizes
+# in Get-PSDrive do. Windows 11 still has the name of Windows 10 in its registry.
+_WINDOWS_SYSTEM = _powershell(
+    "[Environment]::MachineName; "
+    r"(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').ProductName "
+    "-replace 'Windows 10', 'Windows 10 or 11'; "
+    "cmd /c ver; "
+    "'Time now: ' + (Get-Date -Format o); "
+    "'Time since start: ' + [TimeSpan]::FromSeconds("
+    "[Diagnostics.Stopwatch]::GetTimestamp() / [Diagnostics.Stopwatch]::Frequency); "
+    "Add-Type -AssemblyName Microsoft.VisualBasic; "
+    "New-Object Microsoft.VisualBasic.Devices.ComputerInfo | "
+    "Format-List TotalPhysicalMemory, AvailablePhysicalMemory"
+)
+_WINDOWS_DISKS = _powershell(
+    "[IO.DriveInfo]::GetDrives() | Where-Object IsReady | "
+    "Format-Table Name, VolumeLabel, DriveFormat, TotalSize, AvailableFreeSpace -AutoSize | "
+    "Out-String -Width 160"
+)
+_WINDOWS_PROCESSES = _powershell(
+    "Get-Process | Sort-Object WorkingSet64 -Descending | "
+    "Format-Table Id, SessionId, CPU, WorkingSet64, ProcessName -AutoSize | Out-String -Width 160"
+)
+
 # 'git' reads configuration from the repository; switch off what could run code.
 _GIT = "git -c core.fsmonitor=false -c core.hooksPath=/dev/null -c core.pager=cat -c color.ui=false --no-optional-locks"
 
@@ -178,7 +208,7 @@ DIAGNOSTICS: dict[str, Diagnostic] = {
         {
             "linux": "uname -a; cat /etc/os-release; uptime",
             "macos": "uname -a; sw_vers; uptime",
-            "windows": "systeminfo",
+            "windows": _WINDOWS_SYSTEM,
         },
     ),
     "disk_usage": Diagnostic(
@@ -186,7 +216,7 @@ DIAGNOSTICS: dict[str, Diagnostic] = {
         {
             "linux": "df -hP",
             "macos": "df -h",
-            "windows": 'powershell -NoProfile -NonInteractive -Command "Get-PSDrive -PSProvider FileSystem"',
+            "windows": _WINDOWS_DISKS,
         },
     ),
     "memory": Diagnostic("Memory usage", {"linux": "free -m", "macos": "vm_stat; sysctl hw.memsize"}),
@@ -196,7 +226,7 @@ DIAGNOSTICS: dict[str, Diagnostic] = {
             # 'comm' instead of 'args': command lines often contain credentials.
             "linux": "ps -eo pid,user,pcpu,pmem,etime,comm --sort=-pcpu | head -n 40",
             "macos": "ps -Aro pid,user,pcpu,pmem,etime,comm | head -n 40",
-            "windows": "tasklist",
+            "windows": _WINDOWS_PROCESSES,
         },
     ),
     "listening_ports": Diagnostic(

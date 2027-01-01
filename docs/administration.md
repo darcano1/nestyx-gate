@@ -40,10 +40,26 @@ deployment notes are given to agents to choose the right server and work
 correctly. Write them as instructions to a new colleague, and put no secrets in
 them. Agents do not see the address, the port, the user name or the VPN.
 
-**Windows** servers with OpenSSH support commands, terminals and files. Jobs end
-if the connection drops, and workflows are not available. The default shell of
-OpenSSH may be `cmd` or PowerShell. Some things differ under a policy with allowed
-directories:
+**macOS** servers need *Remote Login* in the sharing settings. If tools from
+Homebrew are not found, switch on *Run commands in a login shell* for the server.
+
+**Windows** servers with OpenSSH support commands, terminals, files and diagnostics.
+The default shell of OpenSSH may be `cmd` or PowerShell. Workflows are not available.
+A job depends on its connection: if that breaks or the gateway restarts, the gateway
+loses track of the job, but its program may go on.
+
+An ordinary account is enough. Windows Server 2025 lets it in when it is a member of
+the group *OpenSSH Users*. Windows shows the state of most services only to
+administrators, so `service_status` fails for other accounts. To let the account see
+one service, run this as an administrator:
+
+```powershell
+$sid = (Get-LocalUser 'deploy').SID
+$rules = (sc.exe sdshow 'W3SVC') -join ''
+sc.exe sdset 'W3SVC' ($rules -replace '^D:', "D:(A;;LC;;;$sid)")
+```
+
+Some things differ under a policy with allowed directories:
 
 * Paths that lead through a symbolic link, junction or mount point below an allowed
   directory are refused, because OpenSSH for Windows does not tell where they lead.

@@ -12,6 +12,8 @@ versions may contain breaking changes.
   which is the default on macOS.
 - With zsh, a word of an allowed command or the value of a workflow parameter that
   starts with `=` was replaced by the path of a program.
+- `system_info` and `processes` failed on Windows servers unless the account was an
+  administrator, and `disk_usage` showed no sizes.
 
 ## [0.1.0] - 2026-12-31
 
