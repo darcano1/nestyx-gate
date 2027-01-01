@@ -34,15 +34,20 @@ server itself and through its own OpenSSH (`backend/tests/servers`), also on eve
 
 ## Checked by hand
 
-* The files of release 0.1.0 as GitHub built them: their signatures and contents, and that
-  a build of the same commit on another machine on the same day gives the same bytes. The
-  amd64 archive passed the whole life of an installation on Debian 13 and Ubuntu 24.04.
+* The files of releases 0.1.0 and 0.1.1 as GitHub built them: their signatures and
+  contents, and that a build of the same commit on another machine on the same day gives
+  the same bytes. Both amd64 archives passed the whole life of an installation on Debian
+  13, that of 0.1.0 also on Ubuntu 24.04.
 * The quick start of the README for release 0.1.0, word for word, by an ordinary user on a
   new Ubuntu 26.04: public download, checksum, installation, first setup in a browser,
   removal. Also the signature check of the installation guide, which refused a file with
   one changed bit.
-* An upgrade from the public files of 0.1.0 to the code of 0.1.1 and the way back, on
-  Debian 13 and Ubuntu 24.04, as part of the whole life of an installation.
+* An upgrade from the files of 0.1.0 to those of 0.1.1 during a job, the way back and the
+  upgrade once more, on Debian 13. Before the release the same with the code of 0.1.1 on
+  Ubuntu 24.04.
+* The [Proxmox guide](proxmox.md) for release 0.1.1, word for word, on a new node with
+  Proxmox VE 9.3: public download, a VM and a container made by answering the questions,
+  first administrator, server and agent, a refused command, the kill switch, removal.
 * Claude Code 2.1.358, OpenCode 2.6.7 and Codex CLI 0.180.0 on Windows, see
   [clients.md](clients.md#verified-combinations).
 * The firewall rule for `openvpn` inside an unprivileged user namespace, as in an LXC
