@@ -20,6 +20,7 @@ versions may contain breaking changes.
 - If the connection to an operation is lost, the agent and the dashboard now say
   that its program may still be running on the server. The documentation of 0.1.0
   said that jobs on Windows servers end in this case. They do not.
+- macOS servers are tested now.
 
 ## [0.1.0] - 2026-12-31
 

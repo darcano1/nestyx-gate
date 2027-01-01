@@ -31,6 +31,7 @@ cd backend && python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'
 .venv/bin/ruff check . && .venv/bin/ruff format --check . && .venv/bin/mypy
 .venv/bin/pytest tests/unit              # no privileges
 sudo .venv/bin/pytest tests/lab          # real sshd, WireGuard, OpenVPN in namespaces
+.venv/bin/pytest tests/servers           # also on macOS and Windows, see lab/account.sh
 
 cd frontend && npm ci && npm run lint && npm run typecheck && npm run build
 npm run e2e                              # Playwright against a running gateway

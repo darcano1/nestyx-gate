@@ -31,6 +31,10 @@ cd backend && sudo NESTYX_LAB_SYSTEMD=1 /opt/nestyx-lab-venv/bin/pytest tests/la
 `NESTYX_LAB_SYSTEMD=1` runs the services under the units we ship, sandbox
 included. Without it they run as plain processes, which is easier to debug.
 
+`tests/servers` needs no gateway. It runs the part that talks to servers against the
+OpenSSH of the machine itself, which may also be a Mac or a Windows machine. Prepare a
+disposable one with `lab/account.sh` or `lab/account.ps1`; GitHub does it on every change.
+
 For the dashboard, start a gateway with sample data and the development server:
 
 ```bash
